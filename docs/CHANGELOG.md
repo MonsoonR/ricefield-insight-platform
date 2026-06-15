@@ -4,6 +4,10 @@
 
 ### 修改
 
+- 第七轮视觉重构：将 `/overview` 场景驾驶舱从卡片式看板进一步收敛为 GIS 数字孪生科研工作台，新增紧凑 metric strip，提升地图首屏高度，左侧地块 / 图层 rail 改为地图内半透明浮层，右侧地块 inspector 和底部 analysis dock 降低白卡片感。
+- 将 `/map-twin` 的指标、日期、区域、搜索、刷新、定位和清除选择控件迁移到地图顶部 command overlay，移除地图外部传统白色标题栏，地图主舞台桌面端高度提升到 700px，右侧详情改为轻分隔 inspector，趋势与筛选摘要改为底部分析 dock。
+- 小范围优化 `/warnings`：预警地图不再显示传统卡片标题栏，地图高度提升并成为风险诊断区主视觉；预警类型环图颜色收敛为低饱和青绿、状态绿和关注黄，最新预警列表降低卡片感。
+- 收敛通用工作台视觉容器：`CommandBar`、`TwinMapPanel`、`InspectorPanel`、`DataPanel`、`ChartCard`、`DataTable` 和 `CesiumMapPanel` 减少重阴影、过大圆角、灰底白盒和默认表格边框，补齐 `--rf-primary-line` 视觉 token。
 - 修复 `/warnings` 预警地块分布地图在桌面截图中下半部分露出深绿色兜底层的问题：`CesiumMapPanel` 现在显式同步地图画布高度，并在容器尺寸变化、图层重绘和高度参数变化时触发 Cesium viewer resize，保持图例、缩放按钮和地块点击逻辑不变。
 - 第六轮 Tailwind/shadcn 视觉验收精修：移动端保留全局顶部栏，避免侧栏隐藏后页面缺少标题、预警入口和文档入口；主内容区桌面端 padding 小幅增加，保持 App Shell 层级统一。
 - 优化 `/overview` 窄屏布局顺序，地图工作区优先展示，地块 rail 与右侧 inspector 后置，确保场景驾驶舱继续以地图为核心视觉对象。
@@ -38,6 +42,7 @@
 
 ### 文档更新
 
+- 更新 `docs/DESIGN_SYSTEM.md` 与 `docs/FRONTEND_GUIDE.md`，记录第七轮 GIS 数字孪生科研工作台视觉基线、地图 command overlay、metric strip、inspector、analysis dock、预警地图和低饱和状态色规则。
 - 更新 `docs/DESIGN_SYSTEM.md` 与 `docs/FRONTEND_GUIDE.md`，将第六轮视觉基线明确为地图核心的场景驾驶舱、移动端保留顶部栏、谨慎建议文案和 Tailwind/shadcn 精修范围。
 - 更新 `docs/DESIGN_SYSTEM.md` 与 `docs/FRONTEND_GUIDE.md`，明确 Ant Design Vue 与 `@ant-design/icons-vue` 已从前端依赖树移除，后续不得重新引入 AntD 或新的 UI 库。
 - 更新 `docs/DESIGN_SYSTEM.md` 与 `docs/FRONTEND_GUIDE.md`，记录第四轮已完成运行时 AntD 入口清理、图标迁移和依赖暂留边界。
@@ -52,6 +57,10 @@
 
 ### 验证
 
+- 已执行第七轮 AntD 残留扫描：`rg "ant-design-vue|@ant-design/icons-vue|<a-|</a-|\\.ant-|ConfigProvider|themeConfig|vendor-antd|styles/theme" frontend`，无命中。
+- 已执行第七轮 merge conflict 标记扫描，覆盖 `docs` 与 `frontend`，无命中。
+- 已通过第七轮指定验证：`npm --prefix frontend run test:overview`、`npm --prefix frontend run test:page-linkage`、`npm --prefix frontend run test:twin-analysis`、`npm --prefix frontend run test:map`、`npm --prefix frontend run build`。
+- 第七轮浏览器渲染检查未完成：in-app Browser 企业网络策略拦截 `http://127.0.0.1:5173` 访问，并明确要求不得通过其它浏览器通道绕过；命令级检查此前确认本地前端与后端服务可通过 HTTP 返回 200。
 - 已通过 `/warnings` 预警地图尺寸修复验证：`npm --prefix frontend run test:twin-analysis`、`npm --prefix frontend run test:map`、`npm --prefix frontend run build`、AntD 残留扫描和冲突标记扫描。
 - 已执行第六轮 AntD 残留扫描，无命中，确认前端未重新引入 Ant Design Vue、图标包、`<a-*>`、`.ant-*`、Provider、主题配置或 `vendor-antd` 分包。
 - 已执行文档与前端冲突标记扫描，无命中，未发现 merge conflict 标记。

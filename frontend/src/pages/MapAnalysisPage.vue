@@ -1,76 +1,71 @@
 <template>
-  <div class="flex min-h-[calc(100vh-2rem)] flex-col gap-4">
-    <CommandBar title="Cesium 地图孪生" description="程序生成地块边界、指标着色、地块点击和趋势联动。">
-      <template #actions>
-        <div class="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <Select v-model="filters.metricCode" :disabled="loading">
-            <SelectTrigger class="w-full sm:w-44">
-              <SelectValue placeholder="选择指标" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem v-for="metric in metricOptions" :key="metric.value" :value="metric.value">
-                  {{ metric.label }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <Select v-model="filters.observedAt" :disabled="loading">
-            <SelectTrigger class="w-full sm:w-40">
-              <SelectValue placeholder="选择日期" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem v-for="date in dates" :key="date" :value="date">
-                  {{ date }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <Select v-model="filters.region" :disabled="loading">
-            <SelectTrigger class="w-full sm:w-32">
-              <SelectValue placeholder="区域" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="all">全部区域</SelectItem>
-                <SelectItem value="east">试验一区</SelectItem>
-                <SelectItem value="west">试验二区</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <input
-            v-model="plotKeyword"
-            class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-1 focus:ring-ring sm:w-40"
-            placeholder="搜索地块编号"
-          >
-          <Button :disabled="loading" @click="loadMap">
-            {{ loading ? '刷新中' : '刷新图层' }}
-          </Button>
-        </div>
-      </template>
-    </CommandBar>
+  <div class="map-twin-workbench">
+    <CommandBar title="Cesium 地图孪生" description="程序生成地块边界、指标着色、地块点击和趋势联动。" />
 
     <ErrorState v-if="error" :message="error" compact />
 
-    <section class="grid min-h-0 flex-1 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <TwinMapPanel>
+    <section class="map-twin-stage">
+      <TwinMapPanel class="map-stage-surface">
         <CesiumMapPanel
           title=""
           :feature-collection="filteredFeatureCollection"
           :loading="loading"
           :selected-plot-id="selectedPlotId"
-          :height="620"
+          :height="700"
           @plot-click="handlePlotClick"
           @imagery-error="imageryError = $event"
         >
-          <template #toolbar>
-            <div class="flex items-center gap-2">
-              <Button variant="outline" size="sm" @click="selectFirstPlot">定位首个地块</Button>
-              <Button variant="outline" size="sm" @click="clearSelection">清除选择</Button>
+          <template #filters>
+            <div class="map-command-overlay">
+              <Select v-model="filters.metricCode" :disabled="loading">
+                <SelectTrigger class="map-toolbar__select">
+                  <SelectValue placeholder="选择指标" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem v-for="metric in metricOptions" :key="metric.value" :value="metric.value">
+                      {{ metric.label }}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
+              <Select v-model="filters.observedAt" :disabled="loading">
+                <SelectTrigger class="map-toolbar__select map-toolbar__select--date">
+                  <SelectValue placeholder="选择日期" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem v-for="date in dates" :key="date" :value="date">
+                      {{ date }}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
+              <Select v-model="filters.region" :disabled="loading">
+                <SelectTrigger class="map-toolbar__select map-toolbar__select--region">
+                  <SelectValue placeholder="区域" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="all">全部区域</SelectItem>
+                    <SelectItem value="east">试验一区</SelectItem>
+                    <SelectItem value="west">试验二区</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+
+              <input
+                v-model="plotKeyword"
+                class="map-toolbar__search"
+                placeholder="搜索地块编号"
+              >
+              <Button :disabled="loading" size="sm" @click="loadMap">
+                {{ loading ? '刷新中' : '刷新图层' }}
+              </Button>
+              <Button variant="outline" size="sm" @click="selectFirstPlot">定位首个</Button>
+              <Button variant="outline" size="sm" @click="clearSelection">清除</Button>
             </div>
           </template>
           <template #legend>
@@ -86,6 +81,7 @@
       </TwinMapPanel>
 
       <InspectorPanel
+        class="map-inspector"
         title="地块详情"
         :description="selectedPlotId ? '已选择地块' : '点击地图地块查看详情'"
       >
@@ -93,35 +89,35 @@
           <StatusBadge :status="selectedProperties?.quality_flag || selectedProperties?.status || 'no_data'" />
         </template>
 
-        <div v-if="!selectedPlotId" class="grid min-h-32 place-items-center rounded-md border border-dashed border-border text-sm text-muted-foreground">
+        <div v-if="!selectedPlotId" class="grid min-h-32 place-items-center rounded-md border border-dashed border-[var(--rf-border-soft)] text-sm text-[var(--rf-text-muted)]">
           尚未选择地块
         </div>
         <template v-else>
-          <div class="flex items-center justify-between gap-3 border-b border-border pb-4">
+          <div class="flex items-center justify-between gap-3 border-b border-[var(--rf-border-soft)] pb-4">
             <strong class="text-2xl font-semibold">{{ selectedProperties?.plot_code || selectedPlotId }}</strong>
-            <span class="text-sm text-muted-foreground">{{ selectedProperties?.region || summary?.plot.region || '--' }}</span>
+            <span class="text-sm text-[var(--rf-text-muted)]">{{ selectedProperties?.region || summary?.plot.region || '--' }}</span>
           </div>
           <dl class="mt-4 grid gap-3">
-            <div class="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 py-2">
-              <dt class="text-sm text-muted-foreground">当前指标</dt>
+            <div class="map-inspector-row">
+              <dt>当前指标</dt>
               <dd class="m-0 text-right text-sm font-medium">{{ currentMetricName }}</dd>
             </div>
-            <div class="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 py-2">
-              <dt class="text-sm text-muted-foreground">当前值</dt>
+            <div class="map-inspector-row">
+              <dt>当前值</dt>
               <dd class="m-0 text-right">
                 <MetricValue label="指标值" :value="selectedProperties?.value" :unit="selectedProperties?.unit" />
               </dd>
             </div>
-            <div class="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 py-2">
-              <dt class="text-sm text-muted-foreground">观测日期</dt>
+            <div class="map-inspector-row">
+              <dt>观测日期</dt>
               <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.observed_at || filters.observedAt || '--' }}</dd>
             </div>
-            <div class="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 py-2">
-              <dt class="text-sm text-muted-foreground">观测批次</dt>
+            <div class="map-inspector-row">
+              <dt>观测批次</dt>
               <dd class="m-0 text-right text-sm font-medium">{{ activeObservation?.batch_id || selectedProperties?.batch_id || '--' }}</dd>
             </div>
-            <div class="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/35 px-3 py-2">
-              <dt class="text-sm text-muted-foreground">数据来源</dt>
+            <div class="map-inspector-row">
+              <dt>数据来源</dt>
               <dd class="m-0 text-right text-sm font-medium">{{ activeObservation?.data_source_id || selectedProperties?.data_source_id || '--' }}</dd>
             </div>
           </dl>
@@ -132,9 +128,9 @@
 
     <div v-if="imageryError" class="placeholder-banner">{{ imageryError }}</div>
 
-    <section class="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]">
+    <section class="map-analysis-dock">
       <ChartCard title="当前地块趋势" :loading="seriesLoading" :empty="!selectedSeriesPoints.length" empty-text="选择地块后显示趋势">
-        <EChartView :option="plotTrendOption" :height="280" />
+        <EChartView :option="plotTrendOption" :height="220" />
       </ChartCard>
 
       <DataPanel title="当前筛选摘要">
@@ -147,7 +143,7 @@
       </DataPanel>
     </section>
 
-    <DataPanel title="关键指标表" description="当前地块的指标快照、批次、来源和质量状态。">
+    <DataPanel class="map-table-dock" title="关键指标表" description="当前地块的指标快照、批次、来源和质量状态。">
       <div v-if="seriesLoading" class="py-8 text-center text-sm text-muted-foreground">正在加载关键指标...</div>
       <div v-else-if="!summaryRows.length" class="py-8 text-center text-sm text-muted-foreground">选择地块后查看关键指标</div>
       <Table v-else>
@@ -328,13 +324,13 @@ const plotTrendOption = computed<EChartsOption>(() => ({
     smooth: true,
     symbolSize: 7,
     data: selectedSeriesPoints.value.map((point) => point.value),
-    lineStyle: { width: 3, color: '#07883f' },
-    itemStyle: { color: '#07883f' },
-    areaStyle: { color: 'rgba(7, 136, 63, 0.10)' },
+    lineStyle: { width: 2.5, color: '#15905D' },
+    itemStyle: { color: '#15905D' },
+    areaStyle: { color: 'rgba(21, 144, 93, 0.10)' },
     markLine: filters.observedAt ? {
       symbol: 'none',
       label: { formatter: '当前日期', color: '#22513a' },
-      lineStyle: { color: '#f59e0b', type: 'dashed', width: 2 },
+      lineStyle: { color: '#C58B04', type: 'dashed', width: 2 },
       data: [{ xAxis: filters.observedAt }],
     } : undefined,
   }],
@@ -525,108 +521,112 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
 </script>
 
 <style scoped>
-.map-layout {
+.map-twin-workbench {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 16px;
+  min-height: calc(100vh - 2rem);
+  gap: 12px;
+}
+
+.map-twin-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 12px;
   align-items: stretch;
 }
 
-.map-workbench :deep(.page-container__heading) {
-  align-items: center;
+.map-stage-surface :deep(.map-panel__canvas) {
+  min-height: 700px !important;
 }
 
-.map-workbench :deep(.filter-bar) {
-  position: sticky;
-  top: 12px;
-  z-index: 9;
-}
-
-.map-workbench :deep(.map-panel) {
-  min-height: 100%;
-}
-
-.map-detail {
+.map-command-overlay {
   display: flex;
-  flex-direction: column;
-  align-self: stretch;
-  min-height: 100%;
-  padding: 16px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.96)),
-    var(--rf-surface);
-}
-
-.map-detail__title,
-.map-detail__plot {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.map-detail__title h2 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 850;
-}
-
-.map-detail__title p,
-.map-detail__plot span {
-  margin: 4px 0 0;
-  color: var(--rf-text-muted);
-  font-size: 13px;
-}
-
-.map-detail__plot {
+  flex-wrap: wrap;
   align-items: center;
-  border-top: 1px solid var(--rf-border-soft);
-  margin-top: 14px;
-  padding-top: 16px;
+  gap: 7px;
+  width: max-content;
+  max-width: 100%;
+  border: 1px solid rgba(229, 236, 231, 0.72);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.76);
+  padding: 7px;
+  backdrop-filter: blur(18px);
 }
 
-.map-detail__plot strong {
-  font-size: 30px;
-  font-weight: 900;
-  letter-spacing: 0;
+.map-toolbar__select {
+  width: 168px;
+  height: 34px;
+  border-color: rgba(208, 213, 221, 0.72);
+  background: rgba(255, 255, 255, 0.66);
+  font-size: 12px;
 }
 
-.map-detail__list {
-  display: grid;
-  gap: 11px;
-  margin: 16px 0;
+.map-toolbar__select--date {
+  width: 150px;
 }
 
-.map-detail__list div {
+.map-toolbar__select--region {
+  width: 116px;
+}
+
+.map-toolbar__search {
+  width: 140px;
+  height: 34px;
+  min-width: 0;
+  border: 1px solid rgba(208, 213, 221, 0.72);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.66);
+  color: var(--rf-text);
+  font-size: 12px;
+  outline: none;
+  padding: 0 10px;
+}
+
+.map-toolbar__search:focus {
+  border-color: color-mix(in srgb, var(--rf-primary) 42%, var(--rf-border));
+  box-shadow: 0 0 0 2px rgba(8, 116, 67, 0.10);
+}
+
+.map-command-overlay :deep(button) {
+  height: 34px;
+  font-size: 12px;
+}
+
+.map-inspector {
+  max-height: 700px;
+  overflow: auto;
+}
+
+.map-inspector-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid var(--rf-border-soft);
-  border-radius: var(--rf-radius-lg);
-  background: var(--rf-bg-soft);
-  padding: 10px 12px;
+  border-bottom: 1px solid var(--rf-border-soft);
+  padding: 8px 0;
 }
 
-.map-detail__list dt {
+.map-inspector-row:last-child {
+  border-bottom: 0;
+}
+
+.map-inspector-row dt {
   color: var(--rf-text-muted);
+  font-size: 12px;
 }
 
-.map-detail__list dd {
-  margin: 0;
-  text-align: right;
-  font-weight: 750;
+.map-inspector-row dd {
+  color: var(--rf-text);
 }
 
 .map-legend {
   display: grid;
   gap: 8px;
   min-width: 160px;
-  border: 1px solid var(--rf-border-overlay);
-  border-radius: var(--rf-radius-xl);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: var(--rf-shadow-overlay);
-  padding: 12px;
+  border: 1px solid rgba(229, 236, 231, 0.72);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: none;
+  padding: 10px;
   backdrop-filter: blur(14px);
 }
 
@@ -646,57 +646,67 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
 }
 
 .legend-good {
-  background: #16a34a;
+  background: var(--rf-status-normal);
 }
 
 .legend-warning {
-  background: #f59e0b;
+  background: var(--rf-status-watch);
 }
 
 .legend-error {
-  background: #ef4444;
+  background: var(--rf-status-warning);
 }
 
 .legend-empty {
-  background: #d1d5db;
+  background: var(--rf-status-empty);
 }
 
-.map-summary {
+.map-analysis-dock {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+  gap: 10px;
+  border-top: 1px solid var(--rf-border-soft);
+  padding-top: 10px;
 }
 
-.map-summary div {
-  border: 1px solid var(--rf-border-soft);
-  border-radius: var(--rf-radius-lg);
-  background: var(--rf-bg-soft);
-  padding: 14px;
+.map-analysis-dock :deep(.chart-card),
+.map-table-dock {
+  background: rgba(255, 255, 255, 0.70);
 }
 
-.map-summary span,
-.map-summary strong {
-  display: block;
-}
-
-.map-summary span {
-  color: var(--rf-text-muted);
+.map-table-dock :deep(table) {
   font-size: 12px;
 }
 
-.map-summary strong {
-  margin-top: 6px;
-  font-size: 22px;
-  font-weight: 900;
-}
-
 @media (max-width: 1180px) {
-  .map-layout {
+  .map-twin-stage,
+  .map-analysis-dock {
     grid-template-columns: 1fr;
   }
 
-  .map-workbench :deep(.filter-bar) {
-    position: static;
+  .map-stage-surface :deep(.map-panel__canvas) {
+    min-height: 600px !important;
+  }
+
+  .map-inspector {
+    max-height: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .map-command-overlay {
+    width: 100%;
+  }
+
+  .map-toolbar__select,
+  .map-toolbar__select--date,
+  .map-toolbar__select--region,
+  .map-toolbar__search {
+    width: 100%;
+  }
+
+  .map-stage-surface :deep(.map-panel__canvas) {
+    min-height: 560px !important;
   }
 }
 </style>

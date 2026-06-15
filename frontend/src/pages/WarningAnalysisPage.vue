@@ -94,9 +94,9 @@
       </div>
 
       <CesiumMapPanel
-        title="预警地块分布"
+        title=""
         :feature-collection="warningFeatureCollection"
-        :height="522"
+        :height="560"
         :loading="loading"
         :selected-plot-id="selectedPlotId"
         tight-view
@@ -584,9 +584,9 @@ function categoryLabel(category: string) {
 
 function categoryColor(category: string) {
   const colors: Record<string, string> = {
-    data_quality: '#2878D7',
-    agronomy: STATUS_COLORS.normal,
-    trend: STATUS_COLORS.warning,
+    data_quality: '#0E9F8C',
+    agronomy: '#16A36A',
+    trend: '#C58B04',
   };
   return colors[category] ?? STATUS_COLORS.empty;
 }
@@ -704,13 +704,21 @@ function percent(value: number, total: number) {
 
 .risk-center {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1.5fr) 340px;
-  gap: 16px;
+  grid-template-columns: 292px minmax(0, 1.6fr) 326px;
+  gap: 12px;
 }
 
 .risk-distribution {
   display: grid;
-  gap: 16px;
+  gap: 12px;
+}
+
+.risk-center :deep(.map-panel) {
+  border-radius: 12px;
+}
+
+.risk-center :deep(.map-panel__canvas) {
+  min-height: 560px !important;
 }
 
 .distribution-chart {
@@ -768,8 +776,12 @@ function percent(value: number, total: number) {
 .latest-warning-panel {
   display: flex;
   flex-direction: column;
-  min-height: 522px;
-  padding: 16px 18px;
+  min-height: 560px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: none;
+  padding: 14px 16px;
+  backdrop-filter: blur(18px);
 }
 
 .latest-warning-panel header {
@@ -803,8 +815,8 @@ function percent(value: number, total: number) {
 
 .latest-warning-item:hover,
 .latest-warning-item--active {
-  border-color: var(--rf-primary-line);
-  background: var(--rf-primary-soft);
+  border-color: color-mix(in srgb, var(--rf-primary) 28%, var(--rf-border-soft));
+  background: color-mix(in srgb, var(--rf-primary-soft) 68%, white);
 }
 
 .latest-warning-item__title {

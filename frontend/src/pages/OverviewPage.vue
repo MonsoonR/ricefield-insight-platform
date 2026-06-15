@@ -8,6 +8,34 @@
 
     <ErrorState v-if="error" :message="error" compact />
 
+    <section class="overview-metric-strip" aria-label="场景核心指标">
+      <div>
+        <span>健康评分</span>
+        <strong>{{ healthScore }}</strong>
+        <small>/100 · 当前场景</small>
+      </div>
+      <div>
+        <span>地块对象</span>
+        <strong>{{ featureCollection.features.length }}</strong>
+        <small>程序生成边界</small>
+      </div>
+      <div>
+        <span>预警事件</span>
+        <strong>{{ warnings.length }}</strong>
+        <small>质量与农情关注</small>
+      </div>
+      <div>
+        <span>观测窗口</span>
+        <strong>{{ selectedDate || '--' }}</strong>
+        <small>{{ dateRangeLabel }}</small>
+      </div>
+      <div>
+        <span>当前指标</span>
+        <strong>{{ currentMetricName }}</strong>
+        <small>地图着色图层</small>
+      </div>
+    </section>
+
     <section class="mission-control">
       <aside class="workbench-rail">
         <section class="workbench-panel plot-panel">
@@ -388,7 +416,7 @@ const selectedPlotName = computed(() =>
 );
 const selectedCropType = computed(() => getCropType(selectedProperties.value));
 const selectedPlotArea = computed(() => getPlotArea(selectedProperties.value));
-const mapHeight = computed(() => 620);
+const mapHeight = computed(() => 700);
 const mapRoute = computed(() => ({
   name: 'map-twin',
   query: selectedPlotId.value ? { plotId: selectedPlotId.value } : undefined,
@@ -697,7 +725,46 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 <style scoped>
 .overview-workbench {
   display: grid;
-  gap: 14px;
+  gap: 12px;
+}
+
+.overview-metric-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--rf-border-soft);
+  border-radius: 12px;
+  background: var(--rf-border-soft);
+}
+
+.overview-metric-strip div {
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 10px 13px;
+}
+
+.overview-metric-strip span,
+.overview-metric-strip small {
+  display: block;
+  overflow: hidden;
+  color: var(--rf-text-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-metric-strip strong {
+  display: block;
+  overflow: hidden;
+  margin: 4px 0 2px;
+  color: var(--rf-text);
+  font-size: 19px;
+  font-weight: 850;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .overview-command-link {
@@ -723,31 +790,32 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 .mission-control {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(720px, 1fr) 340px;
-  gap: 14px;
+  grid-template-columns: minmax(760px, 1fr) 320px;
+  gap: 12px;
   align-items: start;
 }
 
 .workbench-rail {
   position: absolute;
-  top: 72px;
-  left: 18px;
+  top: 16px;
+  left: 14px;
   z-index: 6;
   display: grid;
-  gap: 10px;
-  width: 238px;
-  max-height: 590px;
+  gap: 8px;
+  width: 230px;
+  max-height: 662px;
   overflow: auto;
   padding-right: 2px;
 }
 
 .workbench-panel {
   min-width: 0;
-  border: 1px solid var(--rf-border-soft);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: var(--rf-shadow-xs);
-  padding: 13px;
+  border: 1px solid rgba(229, 236, 231, 0.72);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: none;
+  padding: 12px;
+  backdrop-filter: blur(18px);
 }
 
 .panel-heading {
@@ -1078,10 +1146,11 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 
 .map-workspace :deep(.map-panel) {
   height: 100%;
+  border-radius: 12px;
 }
 
 .map-workspace :deep(.map-panel__canvas) {
-  min-height: 680px !important;
+  min-height: 700px !important;
 }
 
 .map-statusbar {
@@ -1103,10 +1172,10 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
   align-items: center;
   gap: 7px;
   min-height: 34px;
-  border: 1px solid var(--rf-border-soft);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: var(--rf-shadow-xs);
+  border: 1px solid rgba(229, 236, 231, 0.72);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.76);
+  box-shadow: none;
   color: var(--rf-text);
   cursor: pointer;
   font-size: 12px;
@@ -1211,10 +1280,10 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
   display: grid;
   gap: 8px;
   min-width: 146px;
-  border: 1px solid var(--rf-border-soft);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: var(--rf-shadow-soft);
+  border: 1px solid rgba(229, 236, 231, 0.72);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: none;
   padding: 10px;
   backdrop-filter: blur(16px);
 }
@@ -1248,7 +1317,7 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 
 .plot-inspector {
   min-width: 0;
-  max-height: 680px;
+  max-height: 700px;
   overflow: auto;
   padding-right: 2px;
 }
@@ -1335,8 +1404,8 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
   display: grid;
   gap: 12px;
   border: 1px solid var(--rf-border-soft);
-  border-radius: 14px;
-  background: var(--rf-surface-muted);
+  border-radius: 10px;
+  background: rgba(246, 249, 247, 0.72);
   padding: 12px;
 }
 
@@ -1404,10 +1473,10 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 .inspector-metric {
   min-width: 0;
   border: 1px solid var(--rf-border-soft);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: var(--rf-shadow-xs);
-  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.54);
+  box-shadow: none;
+  padding: 10px;
 }
 
 .inspector-metric strong {
@@ -1427,13 +1496,13 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 .advice-panel,
 .inspector-placeholder {
   border: 1px solid var(--rf-border-soft);
-  border-radius: 14px;
-  background: var(--rf-surface-muted);
-  padding: 12px;
+  border-radius: 10px;
+  background: rgba(246, 249, 247, 0.66);
+  padding: 10px;
 }
 
 .risk-panel {
-  background: color-mix(in srgb, var(--rf-error-soft) 54%, white);
+  background: color-mix(in srgb, var(--rf-status-warning-bg) 42%, white);
 }
 
 .risk-panel li,
@@ -1465,12 +1534,15 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 .analysis-dock {
   display: grid;
   grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr) minmax(260px, 0.72fr) minmax(260px, 0.72fr);
-  gap: 14px;
+  gap: 10px;
   align-items: stretch;
+  border-top: 1px solid var(--rf-border-soft);
+  padding-top: 10px;
 }
 
 .analysis-dock :deep(.chart-card) {
-  border-radius: 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.70);
 }
 
 .batch-panel li,
@@ -1504,7 +1576,7 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 
 @media (max-width: 1500px) {
   .mission-control {
-    grid-template-columns: minmax(680px, 1fr) 320px;
+    grid-template-columns: minmax(700px, 1fr) 310px;
   }
 }
 
@@ -1538,6 +1610,10 @@ function buildLineOption(dates: string[], values: number[], name: string, color:
 }
 
 @media (max-width: 760px) {
+  .overview-metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .inspector-grid,
   .stage-track,
   .compact-timeline {

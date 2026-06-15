@@ -689,10 +689,10 @@ function toggleAlpha() {
 <style scoped>
 .map-panel {
   overflow: hidden;
-  border: 1px solid rgba(12, 45, 33, 0.12);
-  border-radius: var(--rf-radius-lg);
+  border: 1px solid rgba(12, 45, 33, 0.10);
+  border-radius: 12px;
   background: #0f2b22;
-  box-shadow: 0 18px 42px rgba(6, 74, 51, 0.16);
+  box-shadow: none;
 }
 
 .map-panel__header {
@@ -730,8 +730,8 @@ function toggleAlpha() {
   pointer-events: none;
   content: "";
   background:
-    linear-gradient(180deg, rgba(8, 28, 21, 0.42), rgba(8, 28, 21, 0.03) 34%, rgba(8, 28, 21, 0.18)),
-    radial-gradient(circle at 50% 42%, transparent 0 55%, rgba(8, 24, 18, 0.22) 100%);
+    linear-gradient(180deg, rgba(8, 28, 21, 0.32), rgba(8, 28, 21, 0.02) 34%, rgba(8, 28, 21, 0.12)),
+    radial-gradient(circle at 50% 42%, transparent 0 58%, rgba(8, 24, 18, 0.16) 100%);
   z-index: 1;
 }
 
@@ -799,7 +799,7 @@ function toggleAlpha() {
   bottom: 16px;
   left: 16px;
   border-radius: 8px;
-  background: rgba(10, 28, 22, 0.84);
+  background: rgba(10, 28, 22, 0.74);
   color: #fff;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
   padding: 12px;
@@ -825,10 +825,10 @@ function toggleAlpha() {
   width: 40px;
   height: 40px;
   place-items: center;
-  border: 1px solid rgba(230, 238, 234, 0.88);
+  border: 1px solid rgba(230, 238, 234, 0.72);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 8px 18px rgba(7, 36, 26, 0.18);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: none;
   color: var(--rf-text);
   cursor: pointer;
   font-size: 17px;

@@ -1,6 +1,6 @@
 <template>
-  <section class="min-w-0 overflow-hidden rounded-[var(--rf-radius-lg)] border border-[var(--rf-border-soft)] bg-[var(--rf-surface)] shadow-[var(--rf-shadow-soft)]">
-    <header v-if="title || $slots.extra" class="flex items-start justify-between gap-3.5 border-b border-[var(--rf-border-soft)] px-5 py-4">
+  <section class="min-w-0 overflow-hidden rounded-[12px] border border-[var(--rf-border-soft)] bg-[rgba(255,255,255,0.78)] shadow-none backdrop-blur-xl">
+    <header v-if="title || $slots.extra" class="flex items-start justify-between gap-3.5 border-b border-[var(--rf-border-soft)] px-4 py-3">
       <div>
         <h2 v-if="title" class="m-0 text-base font-extrabold text-[var(--rf-text)]">{{ title }}</h2>
         <p v-if="description" class="mt-1 text-xs text-[var(--rf-text-muted)]">{{ description }}</p>
@@ -17,12 +17,12 @@
           class="min-w-[var(--rf-table-min-width)] text-[13px] text-[var(--rf-text)]"
           :style="tableRootStyle"
         >
-          <TableHeader class="bg-[var(--rf-surface-muted)]">
+          <TableHeader class="bg-[rgba(246,248,247,0.72)]">
             <TableRow class="hover:bg-transparent">
               <TableHead
                 v-for="column in columns"
                 :key="columnKey(column)"
-                class="h-11 whitespace-nowrap px-3 text-[13px] font-extrabold text-[var(--rf-text-muted)]"
+                class="h-10 whitespace-nowrap px-3 text-[12px] font-extrabold text-[var(--rf-text-muted)]"
                 :class="headClass(column)"
                 :style="columnStyle(column)"
               >
@@ -34,13 +34,13 @@
             <TableRow
               v-for="(record, rowIndex) in pagedRows"
               :key="getRowKey(record, absoluteRowIndex(rowIndex))"
-              class="min-h-12 border-[var(--rf-border-soft)] hover:bg-[color-mix(in_srgb,var(--rf-primary-soft)_46%,white)]"
+              class="min-h-11 border-[var(--rf-border-soft)] hover:bg-[color-mix(in_srgb,var(--rf-primary-soft)_40%,white)]"
               :class="rowClassName?.(record, absoluteRowIndex(rowIndex))"
             >
               <TableCell
                 v-for="column in columns"
                 :key="columnKey(column)"
-                class="h-12 whitespace-nowrap px-3"
+                class="h-11 whitespace-nowrap px-3"
                 :class="cellClass(column, record, absoluteRowIndex(rowIndex))"
                 :style="cellStyle(column, record, absoluteRowIndex(rowIndex))"
               >

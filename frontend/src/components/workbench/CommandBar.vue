@@ -7,11 +7,11 @@ defineProps<{
 
 <template>
   <header
-    class="flex min-h-16 flex-col justify-center gap-3 rounded-md border border-border bg-card px-4 py-3 shadow-sm md:flex-row md:items-center md:justify-between md:px-5"
+    class="flex min-h-14 flex-col justify-center gap-3 border-b border-[var(--rf-border-soft)] bg-transparent px-1 pb-3 md:flex-row md:items-center md:justify-between"
   >
     <div class="min-w-0">
-      <h1 class="truncate text-lg font-semibold text-foreground">{{ title }}</h1>
-      <p v-if="description" class="mt-1 truncate text-sm text-muted-foreground">{{ description }}</p>
+      <h1 class="truncate text-lg font-extrabold tracking-normal text-[var(--rf-text)]">{{ title }}</h1>
+      <p v-if="description" class="mt-1 truncate text-xs text-[var(--rf-text-muted)]">{{ description }}</p>
     </div>
     <div v-if="$slots.actions" class="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0 md:justify-end">
       <slot name="actions" />
