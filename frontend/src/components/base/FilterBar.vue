@@ -1,5 +1,5 @@
 <template>
-  <section class="filter-bar flex flex-wrap items-end gap-3 rounded-[var(--rf-radius-lg)] border border-[var(--rf-border-soft)] bg-[var(--rf-surface-soft)] p-4 shadow-[var(--rf-shadow-soft)]">
+  <section class="filter-bar flex flex-wrap items-end gap-3 rounded-[var(--rf-radius-lg)] border border-[var(--rf-border-soft)] bg-white p-4 shadow-none">
     <slot />
   </section>
 </template>

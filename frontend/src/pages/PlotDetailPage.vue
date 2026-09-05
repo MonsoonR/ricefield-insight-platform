@@ -650,8 +650,8 @@ function calculatePolygonAreaMu(plot: Plot) {
   display: grid;
   grid-template-columns: minmax(220px, 0.72fr) minmax(0, 2fr) auto;
   align-items: center;
-  gap: 24px;
-  padding: 24px 28px;
+  gap: 20px;
+  padding: 22px 24px;
 }
 
 .plot-summary__identity {
@@ -667,7 +667,7 @@ function calculatePolygonAreaMu(plot: Plot) {
 
 .plot-summary__id strong {
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--rf-primary);
 }
 
@@ -714,7 +714,7 @@ function calculatePolygonAreaMu(plot: Plot) {
   margin-top: 8px;
   color: var(--rf-text);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.25;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -728,7 +728,7 @@ function calculatePolygonAreaMu(plot: Plot) {
 
 .plot-body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) minmax(320px, 0.42fr);
+  grid-template-columns: 220px minmax(0, 1fr) minmax(300px, 0.6fr);
   gap: 16px;
 }
 
@@ -850,7 +850,7 @@ function calculatePolygonAreaMu(plot: Plot) {
 .metric-snap__value strong {
   color: var(--rf-text);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.1;
 }
 

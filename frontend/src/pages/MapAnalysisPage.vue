@@ -6,68 +6,67 @@
 
     <section class="map-twin-stage">
       <TwinMapPanel class="map-stage-surface">
+        <div class="map-command-overlay">
+          <Select v-model="filters.metricCode" :disabled="loading">
+            <SelectTrigger class="map-toolbar__select">
+              <SelectValue placeholder="选择指标" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem v-for="metric in metricOptions" :key="metric.value" :value="metric.value">
+                  {{ metric.label }}
+                </SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+
+          <Select v-model="filters.observedAt" :disabled="loading">
+            <SelectTrigger class="map-toolbar__select map-toolbar__select--date">
+              <SelectValue placeholder="选择日期" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem v-for="date in dates" :key="date" :value="date">
+                  {{ date }}
+                </SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+
+          <Select v-model="filters.region" :disabled="loading">
+            <SelectTrigger class="map-toolbar__select map-toolbar__select--region">
+              <SelectValue placeholder="区域" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">全部区域</SelectItem>
+                <SelectItem value="east">试验一区</SelectItem>
+                <SelectItem value="west">试验二区</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+
+          <input
+            v-model="plotKeyword"
+            class="map-toolbar__search"
+            placeholder="搜索地块编号"
+            aria-label="搜索地块编号"
+          >
+          <Button :disabled="loading" size="sm" @click="loadMap">
+            {{ loading ? '刷新中' : '刷新图层' }}
+          </Button>
+          <Button variant="outline" size="sm" @click="selectFirstPlot">定位首个</Button>
+          <Button variant="outline" size="sm" @click="clearSelection">清除</Button>
+        </div>
         <CesiumMapPanel
           title=""
           :feature-collection="filteredFeatureCollection"
           :loading="loading"
           :selected-plot-id="selectedPlotId"
-          :height="700"
+          :height="560"
           @plot-click="handlePlotClick"
           @imagery-error="imageryError = $event"
         >
-          <template #filters>
-            <div class="map-command-overlay">
-              <Select v-model="filters.metricCode" :disabled="loading">
-                <SelectTrigger class="map-toolbar__select">
-                  <SelectValue placeholder="选择指标" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem v-for="metric in metricOptions" :key="metric.value" :value="metric.value">
-                      {{ metric.label }}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-
-              <Select v-model="filters.observedAt" :disabled="loading">
-                <SelectTrigger class="map-toolbar__select map-toolbar__select--date">
-                  <SelectValue placeholder="选择日期" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem v-for="date in dates" :key="date" :value="date">
-                      {{ date }}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-
-              <Select v-model="filters.region" :disabled="loading">
-                <SelectTrigger class="map-toolbar__select map-toolbar__select--region">
-                  <SelectValue placeholder="区域" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value="all">全部区域</SelectItem>
-                    <SelectItem value="east">试验一区</SelectItem>
-                    <SelectItem value="west">试验二区</SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-
-              <input
-                v-model="plotKeyword"
-                class="map-toolbar__search"
-                placeholder="搜索地块编号"
-              >
-              <Button :disabled="loading" size="sm" @click="loadMap">
-                {{ loading ? '刷新中' : '刷新图层' }}
-              </Button>
-              <Button variant="outline" size="sm" @click="selectFirstPlot">定位首个</Button>
-              <Button variant="outline" size="sm" @click="clearSelection">清除</Button>
-            </div>
-          </template>
           <template #legend>
             <div class="map-legend">
               <strong>{{ currentMetricName }}</strong>
@@ -523,19 +522,19 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
 <style scoped>
 .map-twin-workbench {
   display: grid;
-  min-height: calc(100vh - 2rem);
-  gap: 12px;
+  align-content: start;
+  gap: 16px;
 }
 
 .map-twin-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
   align-items: stretch;
 }
 
 .map-stage-surface :deep(.map-panel__canvas) {
-  min-height: 700px !important;
+  border-radius: 0;
 }
 
 .map-command-overlay {
@@ -543,13 +542,13 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
   flex-wrap: wrap;
   align-items: center;
   gap: 7px;
-  width: max-content;
+  width: 100%;
   max-width: 100%;
   border: 1px solid rgba(229, 236, 231, 0.72);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.76);
-  padding: 7px;
-  backdrop-filter: blur(18px);
+  border-radius: 8px;
+  background: white;
+  padding: 12px;
+
 }
 
 .map-toolbar__select {
@@ -592,7 +591,7 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
 }
 
 .map-inspector {
-  max-height: 700px;
+  max-height: none;
   overflow: auto;
 }
 
@@ -600,7 +599,7 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   border-bottom: 1px solid var(--rf-border-soft);
   padding: 8px 0;
 }
@@ -623,7 +622,7 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
   gap: 8px;
   min-width: 160px;
   border: 1px solid rgba(229, 236, 231, 0.72);
-  border-radius: 10px;
+  border-radius: 8px;
   background: rgba(255, 255, 255, 0.72);
   box-shadow: none;
   padding: 10px;
@@ -678,15 +677,13 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
   font-size: 12px;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1000px) {
   .map-twin-stage,
   .map-analysis-dock {
     grid-template-columns: 1fr;
   }
 
-  .map-stage-surface :deep(.map-panel__canvas) {
-    min-height: 600px !important;
-  }
+
 
   .map-inspector {
     max-height: none;
@@ -705,8 +702,6 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
     width: 100%;
   }
 
-  .map-stage-surface :deep(.map-panel__canvas) {
-    min-height: 560px !important;
-  }
+
 }
 </style>

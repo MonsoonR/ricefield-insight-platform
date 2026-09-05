@@ -1,8 +1,8 @@
 <template>
-  <section class="min-w-0 overflow-hidden rounded-[12px] border border-[var(--rf-border-soft)] bg-[rgba(255,255,255,0.78)] shadow-none backdrop-blur-xl">
+  <section class="min-w-0 overflow-hidden rounded-[8px] border border-[var(--rf-border-soft)] bg-white shadow-none">
     <header v-if="title || $slots.extra" class="flex items-start justify-between gap-3.5 border-b border-[var(--rf-border-soft)] px-4 py-3">
       <div>
-        <h2 v-if="title" class="m-0 text-base font-extrabold text-[var(--rf-text)]">{{ title }}</h2>
+        <h2 v-if="title" class="m-0 text-[15px] font-semibold text-[var(--rf-primary-dark)]">{{ title }}</h2>
         <p v-if="description" class="mt-1 text-xs text-[var(--rf-text-muted)]">{{ description }}</p>
       </div>
       <slot name="extra" />
@@ -22,7 +22,7 @@
               <TableHead
                 v-for="column in columns"
                 :key="columnKey(column)"
-                class="h-10 whitespace-nowrap px-3 text-[12px] font-extrabold text-[var(--rf-text-muted)]"
+                class="h-10 whitespace-nowrap px-3 text-[12px] font-medium text-[var(--rf-text-muted)]"
                 :class="headClass(column)"
                 :style="columnStyle(column)"
               >

@@ -1,7 +1,7 @@
 <template>
   <Badge
     variant="outline"
-    class="rounded-full px-2.5 py-0.5 text-xs font-bold"
+    class="rounded px-2 py-0.5 text-[11px] font-medium"
     :style="badgeStyle"
   >
     {{ meta.label }}

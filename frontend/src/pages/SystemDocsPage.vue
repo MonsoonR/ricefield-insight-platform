@@ -7,9 +7,6 @@
 
     <div class="docs-top-grid">
       <section class="panel platform-card">
-        <div class="platform-card__scene" aria-hidden="true">
-          <span v-for="item in 6" :key="item" />
-        </div>
         <div class="platform-card__content">
           <h2>稻田智研平台</h2>
           <strong>稻田数字孪生演示平台</strong>
@@ -443,49 +440,21 @@ function showDoc(doc: DocItem) {
   min-height: 250px;
   overflow: hidden;
   padding: 32px 36px;
-  background:
-    linear-gradient(105deg, color-mix(in srgb, var(--rf-primary-soft) 92%, white), color-mix(in srgb, var(--rf-surface) 86%, transparent)),
-    repeating-linear-gradient(135deg, color-mix(in srgb, var(--rf-primary-line) 25%, transparent) 0 1px, transparent 1px 34px);
-}
-
-.platform-card__scene {
-  position: absolute;
-  left: 28px;
-  bottom: 24px;
-  display: flex;
-  align-items: flex-end;
-  gap: 7px;
-  width: 180px;
-  height: 86px;
-  opacity: 0.35;
-}
-
-.platform-card__scene span {
-  flex: 1;
-  border-radius: 999px 999px 0 0;
-  background: linear-gradient(180deg, var(--rf-primary-line), var(--rf-primary));
-}
-
-.platform-card__scene span:nth-child(2n) {
-  height: 62%;
-}
-
-.platform-card__scene span:nth-child(2n + 1) {
-  height: 88%;
+  background: var(--rf-surface);
 }
 
 .platform-card__content {
   position: relative;
   z-index: 1;
   max-width: 760px;
-  padding-left: 200px;
+  padding-left: 0;
 }
 
 .platform-card h2 {
   margin: 0 0 10px;
   color: var(--rf-text);
-  font-size: 30px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -552,7 +521,7 @@ function showDoc(doc: DocItem) {
   margin: 0;
   color: var(--rf-text);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   text-align: right;
 }
 
@@ -636,7 +605,7 @@ function showDoc(doc: DocItem) {
   margin: 0;
   color: var(--rf-text);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.35;
 }
 
@@ -686,7 +655,7 @@ function showDoc(doc: DocItem) {
   right: 12px;
   color: var(--rf-text-soft);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .flow-step__icon {
@@ -819,7 +788,7 @@ function showDoc(doc: DocItem) {
   padding: 0;
   color: var(--rf-primary);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .docs-footer {
@@ -851,7 +820,7 @@ function showDoc(doc: DocItem) {
 .doc-detail dd {
   margin: 6px 0 0;
   color: var(--rf-text);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.5;
   word-break: break-all;
 }
@@ -888,10 +857,6 @@ function showDoc(doc: DocItem) {
 
   .platform-card__content {
     padding-left: 0;
-  }
-
-  .platform-card__scene {
-    display: none;
   }
 
   .flow-step::after {

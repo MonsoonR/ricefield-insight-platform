@@ -1,5 +1,27 @@
 import type { DateRange, ScenarioOverviewResponse, TwinStatCard } from '@/types/api';
 
+/** Preserve missing observations as gaps and never show points after the selected day. */
+export function buildOverviewTrend(
+  points: Array<{ observed_at: string; value: number | string | null }>,
+  endDate: string,
+  limit = 15,
+) {
+  return points
+    .filter((point) => point.observed_at <= endDate)
+    .slice()
+    .sort((a, b) => a.observed_at.localeCompare(b.observed_at))
+    .slice(-limit)
+    .map((point) => ({
+      date: point.observed_at,
+      value: point.value === null || String(point.value).trim() === '' || !Number.isFinite(Number(point.value))
+        ? null : Number(point.value),
+    }));
+}
+
+export function selectOverviewPlot<T extends { properties: { plot_id?: string } }>(features: T[], selectedId: string) {
+  return features.find((feature) => feature.properties.plot_id === selectedId) ?? features[0];
+}
+
 interface ApiErrorLike {
   response?: {
     data?: {

@@ -26,7 +26,7 @@ Keep first-stage work focused on the demoable digital twin loop:
 - Cesium map display, plot coloring, plot click details, and chart linkage
 - Metric filters, plot profiles, metric comparison, warning analysis, and system docs
 
-Do not introduce or restore these without explicit user confirmation: real customer data files, Excel/GeoJSON/PDF/image import flows, import-center pages, import quality reports, Tailwind CSS, complex 3D assets, permissions, automatic reports, multi-project management, or complex spatial analysis.
+Do not introduce or restore these without explicit user confirmation: real customer data files, Excel/GeoJSON/PDF/image import flows, import-center pages, import quality reports, complex 3D assets, permissions, automatic reports, multi-project management, or complex spatial analysis. Tailwind CSS and shadcn-vue are already implemented and user-approved; continue their six-page visual redesign without restarting the framework migration.
 
 If the user asks for a path that is longer than needed, explain the simpler path first. If the target changes data model, directory structure, MVP boundary, technology stack, or import contract, propose the change and wait for confirmation before editing.
 
@@ -45,7 +45,7 @@ Frontend code must consume normalized APIs. Do not make frontend pages parse raw
 3. Define the functional target, data fields, API contract, and page structure before editing.
 4. For behavior changes, add or update focused tests before implementation when practical.
 5. Keep backend route handlers thin: HTTP input/output in routes, business logic in services, schemas in Pydantic models.
-6. Keep frontend UI Chinese-first, research/workbench oriented, and consistent with the existing Vue 3 + Ant Design Vue + ECharts + Cesium stack unless the user has explicitly approved a stack change.
+6. Keep frontend UI Chinese-first, research/workbench oriented, and consistent with the existing Vue 3 + Tailwind CSS + shadcn-vue / Reka UI + ECharts + Cesium stack. Ant Design Vue has been removed. Read `docs/PROJECT_INVENTORY.md` for current versus historical implementation boundaries.
 7. Update docs whenever data fields, metric codes, import/data generation rules, API responses, page structure, design rules, or deployment behavior change.
 8. Always update `docs/CHANGELOG.md` for actual repository changes, with Chinese notes for added/changed/fixed/docs/validation items.
 9. Run the relevant validation commands.

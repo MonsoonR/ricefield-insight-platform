@@ -14,13 +14,13 @@ defineProps<{
 </script>
 
 <template>
-  <Card class="rounded-[12px] border-[var(--rf-border-soft)] bg-[rgba(255,255,255,0.74)] shadow-none backdrop-blur-xl">
+  <Card class="rounded-[8px] border-[var(--rf-border-soft)] bg-white shadow-none">
     <CardHeader
       v-if="title || description || $slots.actions"
       class="flex flex-row items-start justify-between gap-4 border-b border-[var(--rf-border-soft)] px-4 py-3"
     >
       <div class="min-w-0">
-        <CardTitle v-if="title" class="truncate text-sm font-extrabold text-[var(--rf-text)]">{{ title }}</CardTitle>
+        <CardTitle v-if="title" class="truncate text-sm font-semibold text-[var(--rf-primary-dark)]">{{ title }}</CardTitle>
         <CardDescription v-if="description" class="mt-1 text-xs text-[var(--rf-text-muted)]">
           {{ description }}
         </CardDescription>

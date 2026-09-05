@@ -670,10 +670,16 @@ function percent(value: number, total: number) {
 </script>
 
 <style scoped>
+.warning-stat-grid :deep(.stat-card) { border: 0; border-radius: 0; }
+
 .warning-stat-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
+  gap: 1px;
+  border: 1px solid var(--rf-border-soft);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--rf-border-soft);
 }
 
 .filter-field {

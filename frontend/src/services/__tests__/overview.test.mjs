@@ -51,3 +51,27 @@ assert.equal(overview.getOverviewApiErrorMessage({
 }, '场景驾驶舱加载失败'), '未找到场景：unknown');
 
 console.log('overview service tests passed');
+
+assert.deepEqual(overview.buildOverviewTrend([
+  { observed_at: '2025-07-04', value: 80 },
+  { observed_at: '2025-07-01', value: 0 },
+  { observed_at: '2025-07-03', value: null },
+  { observed_at: '2025-07-02', value: '52.5' },
+], '2025-07-03'), [
+  { date: '2025-07-01', value: 0 },
+  { date: '2025-07-02', value: 52.5 },
+  { date: '2025-07-03', value: null },
+], '历史日期不展示未来观测；缺失保留断点，有效零值保留');
+assert.deepEqual(overview.buildOverviewTrend([
+  { observed_at: '2025-07-01', value: 'bad' },
+  { observed_at: '2025-07-02', value: '' },
+  { observed_at: '2025-07-03', value: 5 },
+], '2025-07-03', 2), [
+  { date: '2025-07-02', value: null },
+  { date: '2025-07-03', value: 5 },
+]);
+const candidates = [{ properties: { plot_id: 'B01' } }, { properties: { plot_id: 'B02' } }];
+assert.equal(overview.selectOverviewPlot(candidates, 'B02'), candidates[1]);
+assert.equal(overview.selectOverviewPlot(candidates, 'A01'), candidates[0], '区域变化后选择可见地块');
+assert.equal(overview.selectOverviewPlot([], 'A01'), undefined, '空图层不保留旧地块详情');
+console.log('overview historical data and selection tests passed');

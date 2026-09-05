@@ -1,34 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-
 import { Badge } from '@/components/ui/badge';
-
-type Status = 'normal' | 'missing' | 'outlier' | 'error' | 'no_data' | string;
-
-const props = defineProps<{
-  status: Status;
-  label?: string;
-}>();
-
-const statusMap: Record<string, { label: string; className: string }> = {
-  normal: { label: '正常', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
-  missing: { label: '缺失值', className: 'border-zinc-200 bg-zinc-100 text-zinc-700' },
-  outlier: { label: '异常值', className: 'border-orange-200 bg-orange-50 text-orange-700' },
-  error: { label: '错误记录', className: 'border-red-200 bg-red-50 text-red-700' },
-  no_data: { label: '无数据', className: 'border-slate-200 bg-slate-100 text-slate-600' },
-};
-
-const display = computed(
-  () =>
-    statusMap[props.status] ?? {
-      label: props.status,
-      className: 'border-border bg-muted text-muted-foreground',
-    },
-);
+import { statusMetaFromQuality } from '@/utils/status';
+const props = defineProps<{ status: string; label?: string }>();
+const meta = computed(() => statusMetaFromQuality(props.status));
 </script>
-
 <template>
-  <Badge variant="outline" :class="display.className">
-    {{ label ?? display.label }}
-  </Badge>
+  <Badge variant="outline" class="rounded px-2 py-0.5 text-[11px] font-medium" :style="{ background: meta.background, borderColor: meta.border, color: meta.color }">{{ label ?? meta.label }}</Badge>
 </template>

@@ -25,7 +25,7 @@ flowchart LR
   E --> F["Vue 页面"]
   F --> G["Cesium 地图"]
   F --> H["ECharts 图表"]
-  F --> I["Ant Design Vue 表格/筛选器"]
+  F --> I["Tailwind + shadcn-vue 表格/筛选器"]
 ```
 
 ## 后端边界

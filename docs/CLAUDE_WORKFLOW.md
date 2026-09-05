@@ -6,6 +6,8 @@
 
 当前开发目标仍是把“稻田数字孪生演示平台”的系统功能和工程结构做扎实，不以大创答辩 PPT 作为当前核心开发任务。大创答辩材料只作为后续展示场景，不主导功能开发。
 
+当前继续用户确认的 Tailwind CSS + shadcn-vue 页面效果重构；Ant Design Vue 已移除。文件与组件入口先看 `docs/PROJECT_INVENTORY.md`，实现以 `docs/DESIGN_SYSTEM.md` 和 `docs/FRONTEND_GUIDE.md` 为准。
+
 ## 项目基准
 
 - 项目身份：稻田智研平台（RiceField Insight Platform）。
@@ -16,7 +18,7 @@
 
 ## 分支使用
 
-截至本次流程梳理，当前活跃分支是 `claude/digital-twin-dev`，它承接 `codex/digital-twin-clean` 之后的数字孪生开发主线。后续任务默认继续使用当前活跃分支，不按工具拆分新的 Claude/Codex 分支。
+2026-09-05 核对时当前活跃分支为 `main`；此前的 `claude/digital-twin-dev` 记录保留作历史参考。后续仍默认使用现场核对的当前活跃分支；切换分支、push、创建 PR 或改写历史的授权要求保持不变。
 
 每次任务开始先执行：
 

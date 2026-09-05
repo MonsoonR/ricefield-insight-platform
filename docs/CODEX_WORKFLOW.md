@@ -6,15 +6,15 @@ Codex 当前可以参与本项目开发，不再处于暂停状态。本文件�
 
 当前主线是把系统功能、工程结构、接口契约、模拟数据和文档体系做扎实，不以大创答辩 PPT 作为核心开发任务。第一阶段仍聚焦场景驾驶舱、Cesium 地图孪生、地块画像、指标对比、预警分析和系统说明六页闭环。
 
-## 前端 UI 迁移约束
+## 前端 UI 重构约束
 
-当前目标前端栈为 Vue 3 + TypeScript + Vite + Tailwind CSS + shadcn-vue + Reka UI + ECharts + CesiumJS + Axios；Vue Router 与 Pinia 继续保留。Ant Design Vue 是待移除旧依赖，只有确认运行时代码完全不再引用后，才删除 `ant-design-vue` 依赖、全局注册、主题配置和 `vendor-antd` 分包。
+当前前端栈为 Vue 3 + TypeScript + Vite + Tailwind CSS + shadcn-vue + Reka UI + lucide-vue-next + ECharts + CesiumJS + Axios；Vue Router 与 Pinia 保留。Ant Design Vue 已从运行时和依赖树移除，不再重复执行迁移计划。
 
-迁移采用分阶段方式：先统一文档和组件边界，再逐页把页面实现迁移到 `src/components/base` 语义组件与 `src/components/ui` shadcn-vue 源码组件体系。本迁移不修改后端 API、数据模型、模拟数据生成逻辑，不恢复 Excel、GeoJSON、PDF、图片导入，也不扩大第一阶段六页 MVP 范围。
+当前按用户要求继续六页视觉重构。先看 `docs/PROJECT_INVENTORY.md` 区分当前代码、兼容入口与历史设计，再按 `docs/DESIGN_SYSTEM.md` 和 `docs/FRONTEND_GUIDE.md` 实施。不改变后端 API、数据模型和模拟场景边界。浏览器实际画面未核对时，必须将视觉验收标为待完成，不能用构建通过代替。
 
 ## 分支使用
 
-截至本次流程梳理，当前活跃分支为 `claude/digital-twin-dev`。虽然分支名包含 Claude，但它已经是当前数字孪生主线的实际承接分支；Codex 后续可在该分支继续工作，不需要因为工具名称另起一条分支。
+2026-09-05 核对时当前活跃分支为 `main`；此前的 `claude/digital-twin-dev` 记录保留作历史参考。后续仍默认使用现场核对的当前活跃分支；切换分支、push、创建 PR 或改写历史的授权要求保持不变。
 
 任务开始先执行：
 

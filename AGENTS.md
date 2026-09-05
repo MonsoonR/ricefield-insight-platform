@@ -16,13 +16,13 @@
 
 不要引入未讨论的新技术。默认遵循以下技术方案：
 
-- 前端：Vue 3、TypeScript、Vite、Vue Router、Pinia、Ant Design Vue、ECharts、CesiumJS、Axios。
+- 前端：Vue 3、TypeScript、Vite、Vue Router、Pinia、Tailwind CSS、shadcn-vue、Reka UI、lucide-vue-next、ECharts、CesiumJS、Axios。Ant Design Vue 已移除，当前继续用户确认的六页视觉重构。
 - 后端：FastAPI、Pydantic、pandas、openpyxl、SQLAlchemy、Alembic、Pytest。
 - MVP 数据层：标准化 JSON / CSV / 可选 SQLite。
 - 正式数据层：PostgreSQL + PostGIS。
 - 部署：Nginx、Docker Compose。
 
-MVP 阶段暂缓 Tailwind CSS、复杂三维能力、权限系统、自动报告、多项目管理和复杂空间分析。
+MVP 阶段暂缓复杂三维能力、权限系统、自动报告、多项目管理和复杂空间分析。Tailwind CSS 已经落地，不再属于暂缓技术。
 
 ## MVP 边界
 
@@ -73,7 +73,7 @@ Excel、GeoJSON、PDF、图片等客户原始数据文件不得进入 Git。测�
 
 当前不再采用“Claude 优先 / Codex 暂停使用”的旧流程。Claude 和 Codex 都可以继续参与本项目，但必须以当前活跃 Git 分支、`AGENTS.md`、`README.md` 和对应工作流文档为准。
 
-截至本次流程梳理，当前主线开发分支为 `claude/digital-twin-dev`。虽然分支名包含 Claude，但它是当前数字孪生主线的实际承接分支；后续没有用户明确要求时，继续在当前活跃分支工作，不因工具名称自动另起分支。
+2026-09-05 核对时当前活跃分支为 `main`；`claude/digital-twin-dev` 是此前开发记录。该快照不改变分支策略：后续没有用户明确要求时，继续在当前活跃分支工作，不因工具名称自动另起分支。文件导航见 `docs/PROJECT_INVENTORY.md`。
 
 每次任务开始必须检查：
 

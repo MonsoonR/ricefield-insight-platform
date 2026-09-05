@@ -9,7 +9,7 @@
   --card-foreground: 222 47% 11%;
   --popover: 0 0% 100%;
   --popover-foreground: 222 47% 11%;
-  --primary: 152 87% 24%;
+  --primary: 154 53% 30%;
   --primary-foreground: 0 0% 100%;
   --secondary: 210 40% 96%;
   --secondary-foreground: 222 47% 11%;
@@ -21,20 +21,22 @@
   --destructive-foreground: 0 0% 100%;
   --border: 217 16% 84%;
   --input: 217 16% 84%;
-  --ring: 152 87% 24%;
+  --ring: 154 53% 30%;
   --chart-1: 152 87% 24%;
   --chart-2: 176 85% 31%;
   --chart-3: 41 68% 50%;
   --chart-4: 221 83% 53%;
   --chart-5: 262 83% 58%;
   --radius: 0.625rem;
-  --rf-primary: #087443;
-  --rf-primary-hover: #0a8f55;
-  --rf-primary-dark: #075f38;
-  --rf-primary-darker: #06462b;
-  --rf-primary-soft: #e6f5ed;
+  --rf-primary: #247452;
+  --rf-primary-hover: #1d6345;
+  --rf-primary-dark: #203c32;
+  --rf-primary-darker: #173e2a;
+  --rf-primary-soft: #edf4ef;
   --rf-primary-line: #bfe6ce;
   --rf-teal: #0c9488;
+  --rf-surface-soft: #f8faf8;
+  --rf-accent-cyan: #0c9488;
   --rf-teal-soft: #e0f6f3;
   --rf-rice-gold: #d6a12a;
   --rf-rice-gold-soft: #fff4d7;
@@ -65,29 +67,29 @@
   --rf-purple-soft: #f3efff;
   --rf-cyan: #06a8c2;
   --rf-cyan-soft: #e8f9fc;
-  --rf-text: #101828;
-  --rf-text-muted: #667085;
-  --rf-text-soft: #98a2b3;
-  --rf-bg: #f3f6f4;
-  --rf-bg-subtle: #f7faf8;
+  --rf-text: #263c32;
+  --rf-text-muted: #68796f;
+  --rf-text-soft: #7d8d83;
+  --rf-bg: #f5f7f5;
+  --rf-bg-subtle: #f8faf8;
   --rf-bg-soft: #f6f9f7;
   --rf-surface: #ffffff;
   --rf-surface-muted: #fbfcfd;
-  --rf-surface-raised: rgba(255, 255, 255, 0.92);
-  --rf-border: #d0d5dd;
-  --rf-border-soft: #eaecf0;
-  --rf-border-overlay: rgba(208, 213, 221, 0.72);
+  --rf-surface-raised: #ffffff;
+  --rf-border: #dce5df;
+  --rf-border-soft: #e4eae5;
+  --rf-border-overlay: #dce5df;
   --rf-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --rf-shadow-soft: 0 4px 12px rgba(16, 24, 40, 0.04);
-  --rf-shadow: 0 8px 22px rgba(16, 24, 40, 0.05);
-  --rf-shadow-overlay: 0 12px 32px rgba(16, 24, 40, 0.10);
+  --rf-shadow-soft: none;
+  --rf-shadow: none;
+  --rf-shadow-overlay: 0 4px 16px rgba(26,52,38,0.08);
   --rf-radius: 8px;
-  --rf-radius-lg: 12px;
-  --rf-radius-xl: 14px;
-  --rf-radius-2xl: 16px;
-  --rf-radius-3xl: 18px;
-  --rf-header-height: 70px;
-  --rf-sidebar-width: 214px;
+  --rf-radius-lg: 8px;
+  --rf-radius-xl: 8px;
+  --rf-radius-2xl: 8px;
+  --rf-radius-3xl: 8px;
+  --rf-header-height: 56px;
+  --rf-sidebar-width: 184px;
   --rf-page-gutter: 14px;
   --rf-control-height: 40px;
   color: var(--rf-text);
@@ -115,9 +117,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background:
-    linear-gradient(180deg, rgba(238, 247, 243, 0.55), transparent 380px),
-    var(--rf-bg);
+  background: var(--rf-bg);
   color: var(--rf-text);
 }
 
@@ -221,3 +221,6 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+:focus-visible { outline: 2px solid var(--rf-primary); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }

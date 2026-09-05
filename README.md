@@ -8,13 +8,17 @@
 
 | 层级 | 技术 |
 |---|---|
-| 前端 | Vue 3、TypeScript、Vite、Vue Router、Pinia、Ant Design Vue、ECharts、CesiumJS、Axios |
+| 前端 | Vue 3、TypeScript、Vite、Vue Router、Pinia、Tailwind CSS、shadcn-vue、Reka UI、lucide-vue-next、ECharts、CesiumJS、Axios |
 | 后端 | FastAPI、Pydantic、SQLAlchemy、Alembic、Pytest |
 | 默认数据层 | 程序生成模拟场景 |
 | 可选正式层 | PostgreSQL + PostGIS |
 | 部署 | Nginx、Docker Compose |
 
 第一阶段已移除 Excel、GeoJSON 文件导入、导入中心和导入质量报告主线。
+
+## 当前开发入口
+
+当前继续 Tailwind CSS + shadcn-vue 页面效果重构。组件库迁移已完成，视觉验收尚未完成。先看 [项目文件与重构现状](docs/PROJECT_INVENTORY.md)，再看 [设计系统](docs/DESIGN_SYSTEM.md) 与 [前端指南](docs/FRONTEND_GUIDE.md)。
 
 ## 页面闭环
 
@@ -47,6 +51,7 @@ backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --rel
 
 | 文档 | 用途 |
 |---|---|
+| `docs/PROJECT_INVENTORY.md` | 现有代码、组件、资产与重构状态导航 |
 | `docs/PROJECT_PLAN.md` | 项目定位、MVP 范围和阶段目标 |
 | `docs/ARCHITECTURE.md` | 前后端、数据层和地图可视化架构 |
 | `docs/DATA_MODEL.md` | 数字孪生场景、地块、指标、观测和预警模型 |
@@ -66,7 +71,7 @@ backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --rel
 
 当前协作以 `AGENTS.md`、当前活跃分支和任务上下文为准，不再使用“Claude 优先 / Codex 暂停”的旧流程。Claude 和 Codex 都可以继续参与开发，但必须先检查 `git status --short --branch`、最近提交和未提交改动，避免覆盖用户或其他工具的工作。
 
-截至本次梳理，当前主线开发分支为 `claude/digital-twin-dev`，它承接 `codex/digital-twin-clean` 之后的数字孪生主线。后续如果没有用户明确要求新建分支，继续在当前活跃分支上完成任务；如需切换基准分支、回合并 `main`、推送远端或创建 PR，先向用户确认。
+2026-09-05 核对时当前活跃分支为 `main`；此前的 `claude/digital-twin-dev` 记录保留作历史参考。后续仍默认使用现场核对的当前活跃分支；切换分支、push、创建 PR 或改写历史的授权要求保持不变。
 
 每次实际更新都必须同步 `docs/CHANGELOG.md`，涉及数据字段、指标编码、API、页面结构、设计规范、模拟数据规则或部署方式时，同时更新对应专题文档。完成验证后创建 Git commit；纯文档改动可以跳过前后端完整测试，但最终说明必须写明原因。Claude 细节见 [`docs/CLAUDE_WORKFLOW.md`](docs/CLAUDE_WORKFLOW.md)，Codex 细节见 [`docs/CODEX_WORKFLOW.md`](docs/CODEX_WORKFLOW.md)。
 

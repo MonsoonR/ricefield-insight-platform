@@ -1,6 +1,6 @@
 <template>
   <Select :model-value="internalValue" :disabled="disabled || loading" @update:model-value="handleUpdate">
-    <SelectTrigger class="min-h-10 min-w-[176px] rounded-[var(--rf-radius)] border-[var(--rf-border-soft)] bg-white shadow-[var(--rf-shadow-xs)]">
+    <SelectTrigger class="min-h-10 min-w-0 rounded-[var(--rf-radius)] border-[var(--rf-border-soft)] bg-white shadow-[var(--rf-shadow-xs)]">
       <SelectValue :placeholder="loading ? '加载中...' : placeholder" />
     </SelectTrigger>
     <SelectContent>

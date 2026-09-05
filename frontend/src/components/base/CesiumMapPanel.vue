@@ -690,7 +690,7 @@ function toggleAlpha() {
 .map-panel {
   overflow: hidden;
   border: 1px solid rgba(12, 45, 33, 0.10);
-  border-radius: 12px;
+  border-radius: 8px;
   background: #0f2b22;
   box-shadow: none;
 }
@@ -724,16 +724,7 @@ function toggleAlpha() {
   background: #10291f;
 }
 
-.map-panel__canvas::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  content: "";
-  background:
-    linear-gradient(180deg, rgba(8, 28, 21, 0.32), rgba(8, 28, 21, 0.02) 34%, rgba(8, 28, 21, 0.12)),
-    radial-gradient(circle at 50% 42%, transparent 0 58%, rgba(8, 24, 18, 0.16) 100%);
-  z-index: 1;
-}
+
 
 .map-panel__cesium {
   position: absolute;
@@ -811,12 +802,12 @@ function toggleAlpha() {
 }
 
 .map-panel__tools--left {
-  top: 104px;
+  top: 16px;
   left: 16px;
 }
 
 .map-panel__tools--right {
-  top: 104px;
+  top: 16px;
   right: 16px;
 }
 
@@ -889,7 +880,7 @@ function toggleAlpha() {
 
   .map-panel__tools--left,
   .map-panel__tools--right {
-    top: 196px;
+    top: 12px;
   }
 
   .map-panel__tools--left {
@@ -916,7 +907,7 @@ function toggleAlpha() {
 
   .map-panel__scale {
     right: 18px;
-    bottom: 18px;
+    bottom: 90px;
   }
 }
 </style>
