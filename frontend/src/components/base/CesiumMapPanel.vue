@@ -39,7 +39,6 @@
       <div v-if="$slots.legend" class="map-panel__legend">
         <slot name="legend" />
       </div>
-      <div class="map-panel__scale">100 m</div>
     </div>
   </section>
 </template>
@@ -743,8 +742,7 @@ function toggleAlpha() {
 .map-panel__empty,
 .map-panel__legend,
 .map-panel__tools,
-.map-panel__filters,
-.map-panel__scale {
+.map-panel__filters {
   position: absolute;
   z-index: 2;
 }
@@ -832,37 +830,6 @@ function toggleAlpha() {
   transform: translateY(-1px);
 }
 
-.map-panel__scale {
-  right: 26px;
-  bottom: 22px;
-  min-width: 120px;
-  border-bottom: 2px solid rgba(255, 255, 255, 0.9);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.3;
-  text-align: center;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-}
-
-.map-panel__scale::before,
-.map-panel__scale::after {
-  position: absolute;
-  bottom: -2px;
-  width: 2px;
-  height: 10px;
-  background: rgba(255, 255, 255, 0.9);
-  content: "";
-}
-
-.map-panel__scale::before {
-  left: 0;
-}
-
-.map-panel__scale::after {
-  right: 0;
-}
-
 :deep(.cesium-viewer-bottom),
 :deep(.cesium-viewer-toolbar) {
   display: none;
@@ -903,11 +870,6 @@ function toggleAlpha() {
     bottom: 12px;
     left: 12px;
     padding: 10px;
-  }
-
-  .map-panel__scale {
-    right: 18px;
-    bottom: 90px;
   }
 }
 </style>

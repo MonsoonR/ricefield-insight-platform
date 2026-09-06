@@ -55,7 +55,7 @@
           <Button :disabled="loading" size="sm" @click="loadMap">
             {{ loading ? '刷新中' : '刷新图层' }}
           </Button>
-          <Button variant="outline" size="sm" @click="selectFirstPlot">定位首个</Button>
+          <Button :disabled="loading || !filteredFeatureCollection.features.length" variant="outline" size="sm" @click="selectFirstPlot">定位首个</Button>
           <Button variant="outline" size="sm" @click="clearSelection">清除</Button>
         </div>
         <CesiumMapPanel
@@ -88,8 +88,8 @@
           <StatusBadge :status="selectedProperties?.quality_flag || selectedProperties?.status || 'no_data'" />
         </template>
 
-        <div v-if="!selectedPlotId" class="grid min-h-32 place-items-center rounded-md border border-dashed border-[var(--rf-border-soft)] text-sm text-[var(--rf-text-muted)]">
-          尚未选择地块
+        <div v-if="!selectedProperties" class="grid min-h-32 place-items-center rounded-md border border-dashed border-[var(--rf-border-soft)] text-sm text-[var(--rf-text-muted)]">
+          {{ loading ? '正在更新地图数据…' : '尚未选择地块' }}
         </div>
         <template v-else>
           <div class="flex items-center justify-between gap-3 border-b border-[var(--rf-border-soft)] pb-4">
@@ -113,11 +113,11 @@
             </div>
             <div class="map-inspector-row">
               <dt>观测批次</dt>
-              <dd class="m-0 text-right text-sm font-medium">{{ activeObservation?.batch_id || selectedProperties?.batch_id || '--' }}</dd>
+              <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.batch_id || '--' }}</dd>
             </div>
             <div class="map-inspector-row">
               <dt>数据来源</dt>
-              <dd class="m-0 text-right text-sm font-medium">{{ activeObservation?.data_source_id || selectedProperties?.data_source_id || '--' }}</dd>
+              <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.data_source_id || '--' }}</dd>
             </div>
           </dl>
           <Button class="mt-4 w-full" @click="router.push(plotDetailRoute)">查看地块画像</Button>
@@ -128,7 +128,7 @@
     <div v-if="imageryError" class="placeholder-banner">{{ imageryError }}</div>
 
     <section class="map-analysis-dock">
-      <ChartCard title="当前地块趋势" :loading="seriesLoading" :empty="!selectedSeriesPoints.length" empty-text="选择地块后显示趋势">
+      <ChartCard title="当前地块趋势" :loading="loading || seriesLoading" :empty="!selectedSeriesPoints.length" empty-text="选择地块后显示趋势">
         <EChartView :option="plotTrendOption" :height="220" />
       </ChartCard>
 
@@ -142,14 +142,14 @@
       </DataPanel>
     </section>
 
-    <DataPanel class="map-table-dock" title="关键指标表" description="当前地块的指标快照、批次、来源和质量状态。">
+    <DataPanel class="map-table-dock" title="关键指标表 · 最新快照" description="各指标最近一次观测及其批次、来源和质量状态，不随地图所选日期回溯。">
       <div v-if="seriesLoading" class="py-8 text-center text-sm text-muted-foreground">正在加载关键指标...</div>
       <div v-else-if="!summaryRows.length" class="py-8 text-center text-sm text-muted-foreground">选择地块后查看关键指标</div>
       <Table v-else>
         <TableHeader>
           <TableRow>
             <TableHead>指标</TableHead>
-            <TableHead>当前值</TableHead>
+            <TableHead>最新值</TableHead>
             <TableHead>观测日期</TableHead>
             <TableHead>质量状态</TableHead>
             <TableHead>观测批次</TableHead>
@@ -173,7 +173,7 @@
 
 <script setup lang="ts">
 import type { EChartsOption } from 'echarts';
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import {
@@ -221,7 +221,6 @@ import type {
   MapFeatureProperties,
   Metric,
   MetricSeries,
-  PlotMetricSnapshot,
   PlotSeriesResponse,
   PlotSummaryResponse,
   RegionCode,
@@ -246,6 +245,7 @@ const plotKeyword = ref('');
 let suppressFilterReload = false;
 let mapRequestId = 0;
 let selectedPlotRequestId = 0;
+let disposed = false;
 
 const filters = reactive<{
   region: RegionCode;
@@ -292,11 +292,8 @@ const filteredFeatureCollection = computed<MapFeatureCollection>(() => {
   };
 });
 
-const activeObservation = computed(() =>
-  summary.value?.latest_observations.find((item) => item.metric_code === filters.metricCode),
-);
 const activeSeries = computed<MetricSeries | undefined>(() =>
-  series.value?.series.find((item) => item.metric_code === filters.metricCode) ?? series.value?.series[0],
+  series.value?.series.find((item) => item.metric_code === filters.metricCode),
 );
 const selectedSeriesPoints = computed(() =>
   [...(activeSeries.value?.points ?? [])].sort((a, b) => a.observed_at.localeCompare(b.observed_at)),
@@ -346,6 +343,12 @@ onMounted(() => {
   void initialize();
 });
 
+onUnmounted(() => {
+  disposed = true;
+  mapRequestId += 1;
+  selectedPlotRequestId += 1;
+});
+
 watch(
   () => [filters.region, filters.metricCode, filters.observedAt],
   () => {
@@ -359,35 +362,45 @@ watch(
 watch(
   routePlotId,
   () => {
-    selectRoutePlotFromCurrentLayer();
+    if (!routePlotId.value) clearSelection();
+    else if (!loading.value) selectRoutePlotFromCurrentLayer();
   },
 );
+
+watch(plotKeyword, () => {
+  if (selectedPlotId.value && !findFeatureByPlotId(filteredFeatureCollection.value, selectedPlotId.value)) {
+    clearSelection();
+  }
+});
 
 async function initialize() {
   loading.value = true;
   suppressFilterReload = true;
   try {
     const [metricData, dateData] = await Promise.all([fetchMetrics(), fetchDates()]);
+    if (disposed) return;
     metrics.value = metricData.items;
     dates.value = dateData.items;
     filters.metricCode = metricData.items[0]?.metric_code;
     filters.observedAt = dateData.items[dateData.items.length - 1];
     await loadMap();
   } catch (currentError) {
-    error.value = getApiErrorMessage(currentError, '地图筛选数据加载失败。');
+    if (!disposed) error.value = getApiErrorMessage(currentError, '地图筛选数据加载失败。');
   } finally {
     suppressFilterReload = false;
-    loading.value = false;
+    if (!disposed) loading.value = false;
   }
 }
 
 async function loadMap() {
-  if (!filters.metricCode) {
+  if (!filters.metricCode || disposed) {
     return;
   }
   const requestId = ++mapRequestId;
   loading.value = true;
   error.value = '';
+  selectedProperties.value = undefined;
+  resetSelectedDetails();
   try {
     const response = await fetchMapLayers({
       region: filters.region,
@@ -399,22 +412,22 @@ async function loadMap() {
     }
 
     featureCollection.value = response.layers[0]?.feature_collection ?? emptyCollection;
-    if (selectRoutePlotFromCurrentLayer()) {
+    if (selectRoutePlotFromCurrentLayer(true)) {
       return;
     }
     if (selectedPlotId.value) {
-      const next = findFeatureByPlotId(featureCollection.value, selectedPlotId.value);
+      const next = findFeatureByPlotId(filteredFeatureCollection.value, selectedPlotId.value);
       selectedProperties.value = next?.properties;
       if (next) {
         await loadSelectedPlot();
       } else {
-        selectedPlotRequestId += 1;
-        summary.value = undefined;
-        series.value = undefined;
+        clearSelection();
       }
     }
   } catch (currentError) {
     if (requestId === mapRequestId) {
+      featureCollection.value = emptyCollection;
+      clearSelection();
       error.value = getApiErrorMessage(currentError, '地图图层加载失败，请检查 /api/map/layers。');
     }
   } finally {
@@ -425,20 +438,23 @@ async function loadMap() {
 }
 
 async function handlePlotClick(properties: MapFeatureProperties) {
-  if (!properties.plot_id) {
+  if (loading.value || disposed || !properties.plot_id) {
     return;
   }
   selectedPlotId.value = properties.plot_id;
   selectedProperties.value = properties;
-  await syncPlotQuery(properties.plot_id);
+  void syncPlotQuery(properties.plot_id);
   await loadSelectedPlot();
 }
 
 async function loadSelectedPlot() {
-  if (!selectedPlotId.value) {
+  if (!selectedPlotId.value || disposed) {
     return;
   }
   const requestId = ++selectedPlotRequestId;
+  summary.value = undefined;
+  series.value = undefined;
+  error.value = '';
   seriesLoading.value = true;
   try {
     const [summaryData, seriesData] = await Promise.all([
@@ -470,23 +486,29 @@ function selectFirstPlot() {
 function clearSelection() {
   selectedPlotId.value = '';
   selectedProperties.value = undefined;
-  summary.value = undefined;
-  series.value = undefined;
-  selectedPlotRequestId += 1;
+  resetSelectedDetails();
   void syncPlotQuery(undefined);
 }
 
-function selectRoutePlotFromCurrentLayer() {
+function resetSelectedDetails() {
+  selectedPlotRequestId += 1;
+  summary.value = undefined;
+  series.value = undefined;
+  seriesLoading.value = false;
+}
+
+function selectRoutePlotFromCurrentLayer(forceRefresh = false) {
   if (!routePlotId.value) {
     return false;
   }
 
-  const feature = findFeatureByPlotId(featureCollection.value, routePlotId.value);
+  const feature = findFeatureByPlotId(filteredFeatureCollection.value, routePlotId.value);
   if (!feature) {
+    clearSelection();
     return false;
   }
 
-  if (selectedPlotId.value === routePlotId.value && selectedProperties.value?.plot_id === routePlotId.value) {
+  if (!forceRefresh && selectedPlotId.value === routePlotId.value && selectedProperties.value?.plot_id === routePlotId.value) {
     return true;
   }
 
@@ -609,11 +631,14 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
 }
 
 .map-inspector-row dt {
+  flex-shrink: 0;
   color: var(--rf-text-muted);
   font-size: 12px;
 }
 
 .map-inspector-row dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--rf-text);
 }
 
