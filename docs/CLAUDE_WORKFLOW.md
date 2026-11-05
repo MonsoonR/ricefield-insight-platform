@@ -4,21 +4,21 @@
 
 本文件记录 Claude 参与本项目时的协作注意事项，不再声明“Claude 优先”或“Codex 暂停”。项目当前真实开发方式是：Claude 和 Codex 都可以继续推进同一条数字孪生主线，统一遵守 `AGENTS.md`、`README.md` 的开发协作要求和当前活跃 Git 分支。
 
-当前开发目标仍是把“稻田数字孪生演示平台”的系统功能和工程结构做扎实，不以大创答辩 PPT 作为当前核心开发任务。大创答辩材料只作为后续展示场景，不主导功能开发。
-
-当前继续用户确认的 Tailwind CSS + shadcn-vue 页面效果重构；Ant Design Vue 已移除。文件与组件入口先看 `docs/PROJECT_INVENTORY.md`，实现以 `docs/DESIGN_SYSTEM.md` 和 `docs/FRONTEND_GUIDE.md` 为准。
+2026-11-06 起项目按 `docs/REALIGNMENT_2026-11.md` 纠偏：本项目是用户的大创兼毕业设计，定位为面向稻田水分管理与生育期识别的数字孪生平台。需求基线是 `docs/PROJECT_PLAN.md`，实施顺序是 `docs/NEXT_ACTION_TODO.md` 的工作包。文件与组件入口先看 `docs/PROJECT_INVENTORY.md`。
 
 ## 项目基准
 
-- 项目身份：稻田智研平台（RiceField Insight Platform）。
-- 第一阶段范围：场景驾驶舱、Cesium 地图孪生、地块画像、指标对比、预警分析、系统说明六页闭环。
-- 默认数据：后端程序生成 `demo-ricefield-2025` 场景，包含 8 个程序生成地块、11 个指标、45 天观测和预警事件。
-- 可选正式层：PostgreSQL + PostGIS，复用同一套 API 契约。
-- 第一阶段不恢复 Excel、GeoJSON、PDF、图片等文件导入主线，不恢复导入中心和导入报告接口。
+- 项目身份：稻田智研平台（RiceField Insight Platform），大创兼毕业设计。
+- 主线：环境感知（先 Mock，后接真实传感器）→ 田块空间映射 → 状态趋势分析 → 生育期与水分智能提醒 → 可视化演示（含历史回放）。
+- 页面：场景驾驶舱、地图孪生、地块画像、指标对比、预警提醒、系统说明。
+- 默认数据：后端 Mock 生成 `demo-ricefield-2025` 场景；v2 目标见 `docs/IMPORT_GUIDE.md`，当前代码仍是旧版（11 个养分类指标、按日）。
+- 正式层：PostgreSQL + PostGIS，阶段 B 接入真实传感器时启用。
+- 不做：外部客户数据、文件导入中心、自动控制、施肥用药处方。
+- 页面需要而后端没有的数据，先补 Mock 数据与 API，不在前端写死，也不删需求里的展示。
 
 ## 分支使用
 
-2026-09-05 核对时当前活跃分支为 `main`；此前的 `claude/digital-twin-dev` 记录保留作历史参考。后续仍默认使用现场核对的当前活跃分支；切换分支、push、创建 PR 或改写历史的授权要求保持不变。
+2026-11-06 核对时当前活跃分支为 `main`；此前的 `claude/digital-twin-dev` 记录保留作历史参考。后续仍默认使用现场核对的当前活跃分支；切换分支、push、创建 PR 或改写历史的授权要求保持不变。
 
 每次任务开始先执行：
 
@@ -39,9 +39,9 @@ git log --oneline -n 8
 
 以下事项不要直接修改，先提出建议并等待用户确认：
 
-- 项目规划、技术栈、目录结构、MVP 边界。
-- 数据模型、指标字典、API 契约、导入契约的结构性调整。
-- 新增未讨论依赖、数据库方案、权限系统、复杂三维能力、自动报告、多项目管理或复杂空间分析。
+- 项目规划、技术栈、目录结构、第一阶段边界（已写入 `docs/NEXT_ACTION_TODO.md` 的工作包视为已确认）。
+- 超出工作包描述的数据模型、指标字典、API 契约结构性调整。
+- 新增未讨论依赖、设备接入协议（MQTT / HTTP）、大模型或机器学习模型、权限系统、复杂三维能力、后台定时报告、多项目管理或复杂空间分析。
 - 恢复 Excel、GeoJSON、PDF、图片等文件导入主线，或新增真实数据文件。
 - 改变当前分支策略、远端推送策略或发布流程。
 
@@ -50,7 +50,8 @@ git log --oneline -n 8
 - 不得提交真实客户数据文件、真实 Excel、真实 GeoJSON、客户 PDF、客户图片或可识别来源的数据材料。
 - 不得在前端直接解析原始 Excel、GeoJSON、PDF 或图片。
 - 不得把系统改回旧的数据导入平台。
-- 不得新增 `/api/imports`、`/api/imports/{id}/report`、`/api/export/report` 等第一阶段已移除接口，除非用户确认新的阶段目标。
+- 不得新增 `/api/imports`、`/api/imports/{id}/report`、`/api/export/report` 等已移除接口；报告导出在前端用打印与图表导出实现。
+- 不得输出施肥量、用药等处方，不得实现自动控制执行。
 - 不得删除或绕过现有 docs 基准。
 - 不得使用 `git reset --hard`、强制推送或覆盖他人改动，除非用户明确要求。
 
@@ -98,7 +99,8 @@ npm --prefix frontend run build
 | API 路径、请求或响应结构 | `docs/API.md` |
 | 页面结构、路由 | `docs/FRONTEND_GUIDE.md`、`docs/USER_MANUAL.md` |
 | 设计规范 | `docs/DESIGN_SYSTEM.md` |
-| 模拟数据生成规则 | `docs/IMPORT_GUIDE.md` |
+| Mock 数据生成规则、提醒规则与阈值 | `docs/IMPORT_GUIDE.md` |
+| 项目范围、工作包 | `docs/PROJECT_PLAN.md`、`docs/NEXT_ACTION_TODO.md` |
 | 后端服务、依赖 | `docs/BACKEND_GUIDE.md` |
 | 部署方式 | `docs/DEPLOYMENT.md` |
 | 协作流程 | `README.md`、`AGENTS.md`、`docs/CLAUDE_WORKFLOW.md`、`docs/CODEX_WORKFLOW.md` |

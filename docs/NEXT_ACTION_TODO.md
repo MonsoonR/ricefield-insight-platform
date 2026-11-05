@@ -1,313 +1,202 @@
-# 下一步待办执行计划
+# 下一步工作包
 
-## 2026-09-05 当前入口
+> 2026-11-06 纠偏后版本，取代 2026-05 的 10 项任务拆分和 2026-09 的"继续视觉重构"计划。背景见 `docs/REALIGNMENT_2026-11.md`，需求基线见 `docs/PROJECT_PLAN.md`。
 
-用户当前优先事项为继续完成 Tailwind CSS + shadcn-vue 页面效果重构。文件与代码导航见 `docs/PROJECT_INVENTORY.md`，当前实现规范见 `docs/DESIGN_SYSTEM.md`。下方 10 项是 2026-05 的历史任务拆分，不是全部仍待开发：演示脚本、发布清单和技术栈迁移已经存在。
+## 执行原则
 
-本轮已重写首页、统一六页框架与公共组件、整理兼容入口，四组服务测试与构建通过。剩余优先顺序：
+- **先数据，后页面。** 页面难看的根因是数据没有内容；WP1、WP2 不完成，前端改版没有意义。
+- 每个工作包一个或几个提交，完成后更新 `docs/CHANGELOG.md`，运行对应验证再提交。
+- 涉及 UI 的工作包必须做浏览器截图验收（1440×900、390×844），内置浏览器已可访问本地服务。
+- 文档里写的字段、规则和阈值就是实施依据；实施中需要调整时，先改文档再改代码。
 
-1. 完成最新页面的浏览器检查；当前内置浏览器管理员策略校验阻止 localhost 访问，尚无本轮截图与点击证据。
-2. 以实际页面核对首页/地图的空间比例、地块选择和筛选，再核对四个辅助页面的视觉一致性；不再先换 UI 库。
-3. 对用户反馈的具体画面做修正，复测受影响功能并保存验收记录。
-4. 页面效果稳定后再更新三分钟脚本和部署启动验收。
+## 总览
 
-## 历史任务拆分（2026-05）
+| 顺序 | 工作包 | 优先级 | 依赖 | 主要产出 |
+|---|---|---|---|---|
+| WP0 | 文档纠偏 | P0 | — | 本次已完成 |
+| WP1 | Mock 数据 v2 | P0 | WP0 | 新指标字典、地块迁至水田、气象 / 水位 / 长势 / 设备 / 生育期 / 农事生成、性格测试 |
+| WP2 | 智能提醒规则引擎 | P0 | WP1 | 五类规则、提醒与证据、提醒 API |
+| WP3 | 后端 API v2 | P0 | WP1、WP2 | 扩展现有接口、新增设备 / 气象 / 生育期 / 时间轴 / 提醒接口 |
+| WP4 | 视觉 token 与公共组件 | P0 | — | 圆角、阴影、色彩、字号；色阶图例、比例尺等组件 |
+| WP5 | 地图层改造 | P0 | WP3、WP4 | 色阶着色、设备点、提醒高亮、图层面板、比例尺、兜底 |
+| WP6 | 驾驶舱一屏化 + 时间轴回放 | P0 | WP5 | 回放 store、时间轴、地块列表、Inspector |
+| WP7 | 地图孪生页 | P0 | WP6 | 新工具带、回放条、默认选中 |
+| WP8 | 地块画像 | P0 | WP3、WP4 | 字段 API 化、生育进度、水位目标带图、事件与提醒历史 |
+| WP9 | 指标对比与预警提醒页 | P0 | WP3、WP4 | 趋势对比、坐标缩放、提醒三栏与证据图 |
+| WP10 | 系统说明页 | P0 | WP3 | 五层架构、四层孪生、设备 / 规则 / 指标表 |
+| WP11 | 报告导出 | P0 | WP8 | 打印样式、图表导出图片 |
+| WP12 | 全站浏览器验收 + 文档回写 | P0 | WP6 – WP11 | 截图验收记录、用户手册与演示脚本按实际校对 |
+| WP13 | 模拟实时模式 | P1 | WP3 | 演示时钟、轮询刷新 |
+| WP14 | 情景推演（淹灌 vs 干湿交替） | P1 | WP1 | 用水量对比，可作毕设量化结果 |
+| WP15 | 真实传感器接入方案 | P2 | — | 只写方案，等确认 |
+| WP16 | 仓库清理 | 随时 | — | 合并过的 worktree / 分支、pytest 临时目录、推送 |
 
-## 使用方式
+WP4 与 WP1 – WP3 可以并行。
 
-本文档用于把接下来的工作拆成可独立执行的任务。每个任务都包含目标、建议修改范围、验收方式和可直接复制给 Codex 的提示词。
+## WP1 Mock 数据 v2
 
-执行原则：
+**目标**：生成一季像真田一样的 Mock 数据，每块地有可识别的性格。
 
-- 严格保持第一阶段 MVP 边界：程序生成模拟数据、六页演示闭环、标准化 API。
-- 不新增 Excel、GeoJSON、PDF、图片导入，不接入真实客户数据。
-- 不提前实现权限系统、自动报告、多项目管理、复杂三维资产或复杂空间分析。
-- 每次改动都同步更新相关文档和 `docs/CHANGELOG.md`。
-- 每个任务完成后先验证，再提交 Git。
+**范围**：`backend/app/core/metric_dictionary.py`、`backend/app/schemas/data_model.py`、Mock 生成模块（替换 `services/demo_data.py`）、`backend/tests/`、相关文档。
 
-## 待办目录
+**验收**：
 
-| 顺序 | 任务 | 目标 | 预计产出 |
-|---|---|---|---|
-| 1 | 演示脚本收口 | 固化 3 分钟演示路径 | `docs/DEMO_SCRIPT.md` 或更新 `docs/USER_MANUAL.md` |
-| 2 | 六页浏览器回归 | 确认可演示页面无明显交互和布局问题 | 页面问题清单或修复提交 |
-| 3 | 地图页演示稳定性优化 | 确保 `/map-twin` 首屏、点击、定位稳定 | 地图页小修和验证记录 |
-| 4 | 地块画像信息核对 | 确保模拟字段、指标快照、趋势、批次表达一致 | 画像页小修和文档同步 |
-| 5 | 指标对比页口径固化 | 固化排名、均值、状态、较昨日变化的计算口径 | 服务测试和页面说明 |
-| 6 | 预警分析页语义核对 | 确保预警类型、严重程度、建议文案谨慎可信 | 预警文案和映射规则同步 |
-| 7 | API 与前端类型契约核查 | 防止接口文档、Pydantic schema、前端类型漂移 | 契约修正和测试 |
-| 8 | 本地临时目录与忽略规则整理 | 清理权限警告和非仓库产物干扰 | 清理说明或 `.gitignore` 微调 |
-| 9 | 部署与启动说明校验 | 让评审或维护人员能按文档启动 | `README.md` / `docs/DEPLOYMENT.md` 更新 |
-| 10 | 第一阶段发布检查 | 汇总验证命令、演示路径、剩余风险 | 发布检查清单和最终提交 |
+- 指标字典与 `docs/METRIC_DICTIONARY.md` v2 一致，`maturity_prediction` 删除。
+- 地块坐标在卫星底图上落在连片水田内（截图附在提交说明或 CHANGELOG 里描述），并记录到 `docs/IMPORT_GUIDE.md`。
+- 测试断言 `docs/IMPORT_GUIDE.md` 中 8 个地块的性格都能被数据体现（例如 A02 孕穗期出现低于下限的小时读数、B03 生育期晚于 A01 4 天以上、A03 07-10 至 07-12 无读数）。
+- 默认日期各地块 `water_level` 日均值至少呈现 3 档明显差异。
+- `backend\.venv\Scripts\python.exe -m pytest backend\tests -q` 通过（旧测试按新数据调整，不删除数据治理类断言）。
 
-## 1. 演示脚本收口
-
-目标：把当前“六页闭环”整理成一条稳定的 3 分钟演示路径，明确讲什么、点哪里、预期看到什么。
-
-建议范围：
-
-- 新增 `docs/DEMO_SCRIPT.md`，或在 `docs/USER_MANUAL.md` 增加“演示流程”章节。
-- 覆盖页面顺序：场景驾驶舱、Cesium 地图孪生、地块画像、指标对比、预警分析、系统说明。
-- 明确当前数据是程序生成模拟数据，不能暗示真实采集或客户来源。
-
-验收方式：
-
-```powershell
-git diff -- docs
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请在当前仓库中为稻田智研平台补充一份 3 分钟演示脚本文档。先阅读 README.md、docs/PROJECT_PLAN.md、docs/USER_MANUAL.md、docs/API.md 和 docs/CHANGELOG.md，确认当前第一阶段边界。然后新增 docs/DEMO_SCRIPT.md，按“演示目标、准备工作、页面顺序、讲解词、点击动作、预期画面、注意事项”组织。必须强调当前只使用后端程序生成的模拟数据，不展示真实客户数据，不引入 Excel/GeoJSON/PDF/图片导入主线。同步更新 README.md 的文档入口和 docs/CHANGELOG.md。完成后运行必要的文档检查和 git diff，不要修改无关代码。
+请实施稻田智研平台工作包 WP1（Mock 数据 v2）。先读 AGENTS.md、docs/REALIGNMENT_2026-11.md、docs/PROJECT_PLAN.md、docs/METRIC_DICTIONARY.md、docs/DATA_MODEL.md、docs/IMPORT_GUIDE.md、docs/BACKEND_GUIDE.md，以及 backend/app/core/metric_dictionary.py、backend/app/schemas/data_model.py、backend/app/services/demo_data.py、backend/app/services/mvp_data.py 和 backend/tests。
+按 IMPORT_GUIDE 的 v2 规则重写 Mock 生成：新指标字典、吉林中部水田坐标（在卫星底图上核验后写入配置）、寒地粳稻农时、小时级气象与水量平衡、长势与调查指标、设备、生育期记录、农事事件、注入的质量问题，固定随机种子并在启动时缓存。先写测试断言 8 个地块的性格，再实现。本工作包不做规则引擎和新 API（WP2、WP3），但要保证现有接口继续可用（按日聚合返回）。同步更新 DATA_MODEL、METRIC_DICTIONARY、IMPORT_GUIDE 中"当前实现"的描述和 CHANGELOG，运行后端测试后提交。
 ```
 
-## 2. 六页浏览器回归
+## WP2 智能提醒规则引擎
 
-目标：实际打开六个页面，检查桌面和移动视口下是否有白屏、遮挡、溢出、跳转失败、控制台错误。
+**目标**：把读数变成可追溯的提醒。
 
-建议范围：
+**范围**：规则定义与阈值配置、规则执行服务、提醒模型、测试。
 
-- 启动后端和前端开发服务。
-- 检查 `/overview`、`/map-twin`、`/plot-detail/demo-ricefield-2025-A04`、`/metric-compare`、`/warnings`、`/system-docs`。
-- 优先记录问题，不先扩大功能。
+**验收**：
 
-验收方式：
+- 实现 `docs/IMPORT_GUIDE.md` 中 W01 – W04、E01 – E03、G01 – G02、D01 – D02、Q01 – Q03。
+- 每条提醒包含规则编码、级别、生育期、触发值、阈值、触发与解除时间、证据（能在观测长表中找到）。
+- 全季提醒数量与默认日期未解除数量落在 IMPORT_GUIDE"预期规模"区间。
+- `suggestion` 结尾都是"需结合田间实际确认"，不含施肥量、用药等处方。
 
-```powershell
-backend\.venv\Scripts\python.exe -m pytest backend\tests -q
-npm --prefix frontend run test:overview
-npm --prefix frontend run test:page-linkage
-npm --prefix frontend run test:twin-analysis
-npm --prefix frontend run test:map
-npm --prefix frontend run build
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请对稻田智研平台做一次六页浏览器回归。先启动后端和前端服务，然后用浏览器检查 /overview、/map-twin、/plot-detail/demo-ricefield-2025-A04、/metric-compare、/warnings、/system-docs 的桌面和移动视口。重点看白屏、控制台错误、文字遮挡、表格溢出、地图空白、图表不渲染、地块画像和地图定位跳转失败。只修复第一阶段 MVP 内的问题，不新增二期能力，不引入真实数据或文件导入。完成后运行后端测试、前端四组服务测试和前端构建，并同步更新 docs/CHANGELOG.md。
+请实施稻田智研平台工作包 WP2（智能提醒规则引擎）。先读 AGENTS.md 的"智能提醒边界"、docs/IMPORT_GUIDE.md 的提醒规则、docs/DATA_MODEL.md 的 ReminderRule 和 Reminder。阈值集中配置，规则执行放独立 service，数据质量问题以 category=data_quality 的提醒呈现。先写测试：每条规则至少一个命中用例和一个不命中用例；证据可回查；默认日期 2025-07-20 未解除提醒 3–6 条且覆盖水分、环境、生育期三类。不新增依赖，不做 API（WP3）。同步文档与 CHANGELOG，运行后端测试后提交。
 ```
 
-## 3. 地图页演示稳定性优化
+## WP3 后端 API v2
 
-目标：让 `Cesium 地图孪生` 成为演示中最稳定的核心页，重点保证首屏地图、地块点击、指标着色、趋势联动、画像跳转。
+**目标**：按 `docs/API.md` 的"v2 规划"实现接口。
 
-建议范围：
+**验收**：
 
-- `frontend/src/pages/MapAnalysisPage.vue`
-- `frontend/src/components/base/CesiumMapPanel.vue`
-- `frontend/src/services/mapAnalysis.ts`
-- `docs/FRONTEND_GUIDE.md`
-- `docs/DESIGN_SYSTEM.md`
+- 扩展 overview、metrics、plots、map/layers（连续色阶 `fill_color` 与 `legend`）、series（`granularity`、`target_band`）、metric-compare（`scale_hint`）。
+- 新增 devices、weather/series、growth-stages、timeline、farm-events、reminders、reminders/rules、trend-compare。
+- 每个新接口有 Pytest；`docs/API.md` 把已实现的接口从"规划"移到"当前已实现"。
+- `/api/analysis/warnings` 暂时保留。
+- 前端类型 `frontend/src/types/api.ts` 同步补充（页面暂不改）。
 
-验收方式：
-
-```powershell
-npm --prefix frontend run test:map
-npm --prefix frontend run build
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请聚焦优化 Cesium 地图孪生页的演示稳定性。先阅读 frontend/src/pages/MapAnalysisPage.vue、frontend/src/components/base/CesiumMapPanel.vue、frontend/src/services/mapAnalysis.ts、docs/FRONTEND_GUIDE.md 和 docs/DESIGN_SYSTEM.md。检查并修复地图首屏高度、地块编号可见性、选中态、图层开关、/map-twin?plotId=xxx 定位、查看画像跳转和趋势联动中的明显问题。不得新增测距、绘制、编辑、GeoJSON 导入、上传或复杂 GIS 功能。完成后运行 npm --prefix frontend run test:map 和 npm --prefix frontend run build，并更新 docs/CHANGELOG.md；如改了交互规则，同步更新前端指南或设计系统。
+请实施稻田智研平台工作包 WP3（后端 API v2）。按 docs/API.md 的"v2 规划"实现，路由保持薄层，逻辑在 service。所有依赖日期的接口支持 date 参数以服务历史回放。地图 fill_color 按指标 color_scale 连续插值，质量标记只影响描边字段。每个接口写 Pytest，同步 frontend/src/types/api.ts 类型、docs/API.md 状态和 CHANGELOG。运行后端测试、npm --prefix frontend run build 后提交。
 ```
 
-## 4. 地块画像信息核对
+## WP4 视觉 token 与公共组件
 
-目标：确保单地块画像里的模拟字段、指标快照、趋势、批次、预警建议都可信且不误导。
+**目标**：落实 `docs/DESIGN_SYSTEM.md` 的 v2 参数，补齐通用组件。
 
-建议范围：
+**验收**：
 
-- `frontend/src/pages/PlotDetailPage.vue`
-- `frontend/src/services/twinAnalysis.ts`
-- `frontend/src/types/api.ts`
-- `docs/USER_MANUAL.md`
-- `docs/DESIGN_SYSTEM.md`
+- `global.css`、`tailwind.config.js` 的圆角、阴影、稻穗金、水体蓝、文字颜色、字号与设计系统 v2 一致，并把设计系统"当前值"列同步。
+- 新增 `ColorRampLegend`、`ScaleBar`（按相机高度计算）、`ReminderCard`、`TargetBandChart` 等组件，`utils/status.ts` 增加 `info` 与提醒级别映射。
+- 六页截图确认整体风格变化且无布局破坏。
 
-验收方式：
-
-```powershell
-npm --prefix frontend run test:twin-analysis
-npm --prefix frontend run test:page-linkage
-npm --prefix frontend run build
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请核对并完善地块画像页的信息表达。先阅读 frontend/src/pages/PlotDetailPage.vue、frontend/src/services/twinAnalysis.ts、docs/DESIGN_SYSTEM.md 和 docs/USER_MANUAL.md。重点检查：模拟字段是否明确标注，11 个指标快照是否与指标字典一致，趋势时间范围是否适配 2025-06-01 到 2025-07-15 的演示数据，观测批次是否保留 batch_id 和 data_source_id，预警建议是否谨慎且不编造农艺处方。只修正第一阶段页面和文档，不新增后端字段，除非发现契约缺陷并同步 API/schema/测试。完成后运行 twin-analysis、page-linkage 测试和前端构建，并更新 docs/CHANGELOG.md。
+请实施稻田智研平台工作包 WP4（视觉 token 与公共组件）。读 docs/DESIGN_SYSTEM.md 的设计参数、状态与提醒级别、色阶、公共组件章节，修改 frontend/src/styles/global.css、tailwind.config.js、utils/status.ts 和 base 组件，新增设计系统列出的通用组件（先做不依赖新 API 的部分）。不新增 UI 库。运行前端测试与构建，用浏览器在 1440×900 和 390×844 截图六页核对，同步设计系统"当前值"与 CHANGELOG 后提交。
 ```
 
-## 5. 指标对比页口径固化
+## WP5 地图层改造
 
-目标：把指标对比页的排名、均值、最高值、最低值、异常地块数、较昨日变化等计算口径固定下来，避免演示时解释不清。
+**验收**：
 
-建议范围：
+- 地块按色阶填色，质量问题只改描边；图例为渐变条。
+- 设备点位、提醒高亮、图层开关面板、比例尺与坐标、底图失败浅色兜底。
+- 页面切到后台再回来不黑屏。
+- 截图核对地块在水田上、默认日期至少 3 种颜色。
 
-- `frontend/src/pages/MetricComparePage.vue`
-- `frontend/src/services/twinAnalysis.ts`
-- `frontend/src/services/__tests__/twinAnalysis.test.mjs`
-- `docs/FRONTEND_GUIDE.md`
-- `docs/USER_MANUAL.md`
-
-验收方式：
-
-```powershell
-npm --prefix frontend run test:twin-analysis
-npm --prefix frontend run build
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请固化指标对比页的计算和展示口径。先阅读 frontend/src/pages/MetricComparePage.vue、frontend/src/services/twinAnalysis.ts、frontend/src/services/__tests__/twinAnalysis.test.mjs、docs/FRONTEND_GUIDE.md 和 docs/USER_MANUAL.md。确认排名、均值、最高值、最低值、异常地块数、较均值差值、较昨日变化、区域对比和状态分布的来源与算法。优先补测试和说明，只有发现实际错误才改代码。不得新增后端 API 字段，不引入复杂统计分析。完成后运行 npm --prefix frontend run test:twin-analysis 和 npm --prefix frontend run build，并更新 docs/CHANGELOG.md。
+请实施稻田智研平台工作包 WP5（地图层改造）。读 docs/DESIGN_SYSTEM.md 的"地图规范"和 docs/API.md 的 map/layers、devices、reminders。改造 frontend/src/components/base/CesiumMapPanel.vue 及相关 services：色阶填色、描边表达质量、设备点、提醒高亮（尊重减少动态效果）、图层面板、按相机计算的比例尺、底图失败兜底、页面重新可见时重绘。为色阶插值等纯函数补测试。运行 test:map、test:map-page 和构建，浏览器截图核对后提交。
 ```
 
-## 6. 预警分析页语义核对
+## WP6 驾驶舱一屏化 + 时间轴回放
 
-目标：确保预警分析页从技术枚举到中文业务语义的映射清晰、谨慎、可解释。
+**验收**：
 
-建议范围：
+- 1440×900 下驾驶舱无页面滚动，布局符合设计系统示意。
+- 回放 store 驱动地图、Inspector、趋势和提醒同步刷新，过期响应被丢弃。
+- 时间轴显示生育期色带、农事事件、提醒密度、游标、播放与倍速。
+- 默认选中有提醒的地块，Inspector 不出现空态。
 
-- `frontend/src/pages/WarningAnalysisPage.vue`
-- `frontend/src/services/twinAnalysis.ts`
-- `backend/app/services/demo_data.py`
-- `docs/API.md`
-- `docs/DATA_MODEL.md`
-- `docs/USER_MANUAL.md`
-
-验收方式：
-
-```powershell
-backend\.venv\Scripts\python.exe -m pytest backend\tests -q
-npm --prefix frontend run test:twin-analysis
-npm --prefix frontend run build
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请核对预警分析页的语义映射和建议文案。先阅读 frontend/src/pages/WarningAnalysisPage.vue、frontend/src/services/twinAnalysis.ts、backend/app/services/demo_data.py、docs/API.md、docs/DATA_MODEL.md 和 docs/USER_MANUAL.md。检查 missing/outlier/error 到中文预警类型、严重等级、地图颜色、最新预警列表和明细表的映射是否一致。建议文案必须谨慎，不直接给具体农艺处方，不伪装真实监测结论。若只改前端语义，避免新增后端字段；若后端预警结构确实需要变更，必须同步 schema、API 文档、数据模型和测试。完成后运行后端测试、twin-analysis 测试和前端构建，并更新 docs/CHANGELOG.md。
+请实施稻田智研平台工作包 WP6（驾驶舱一屏化 + 时间轴回放）。读 docs/DESIGN_SYSTEM.md 的"场景驾驶舱"和"时间轴与回放"、docs/FRONTEND_GUIDE.md。新增 Pinia 回放 store、GrowthStageTimeline、PlaybackControl、PlotListRail、PlotInspector，重写 OverviewPage.vue。回放联动逻辑放 services 并补测试（节流、过期响应、事件合并）。运行前端测试和构建，浏览器截图（含播放过程中的两帧）核对后提交，并更新 USER_MANUAL 驾驶舱部分与 CHANGELOG。
 ```
 
-## 7. API 与前端类型契约核查
+## WP7 地图孪生页
 
-目标：系统性检查 Pydantic schema、API 文档、前端 TypeScript 类型是否一致，减少后续迭代踩坑。
-
-建议范围：
-
-- `backend/app/schemas/mvp_api.py`
-- `backend/app/schemas/data_model.py`
-- `frontend/src/types/api.ts`
-- `docs/API.md`
-- `docs/DATA_MODEL.md`
-- `backend/tests/test_mvp_api.py`
-
-验收方式：
-
-```powershell
-backend\.venv\Scripts\python.exe -m pytest backend\tests -q
-npm --prefix frontend run build
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请做一次 API 与前端类型契约核查。先阅读 backend/app/schemas/mvp_api.py、backend/app/schemas/data_model.py、frontend/src/types/api.ts、docs/API.md、docs/DATA_MODEL.md 和 backend/tests/test_mvp_api.py。逐项核对场景、指标、地块、日期、地图图层、地块摘要、趋势、指标对比、预警分析的字段命名、可空性、状态枚举和日期字段。修复明显不一致处，优先保持现有 API 稳定；任何字段新增或删除都必须同步后端测试、前端类型和文档。完成后运行后端测试和前端构建，并更新 docs/CHANGELOG.md。
+请实施稻田智研平台工作包 WP7（地图孪生页）。按 docs/DESIGN_SYSTEM.md 的"地图孪生"重排 MapAnalysisPage.vue：工具带、约 640px 地图、图层面板、回放条、共用 Inspector、默认选中、下方多指标趋势与设备状态。保留 ?plotId 定位与现有 test:map-page 覆盖的异步行为，按需更新测试。运行前端测试和构建，浏览器截图核对后提交，更新 USER_MANUAL 与 CHANGELOG。
 ```
 
-## 8. 本地临时目录与忽略规则整理
+## WP8 地块画像
 
-目标：减少 `git status --ignored` 和测试临时目录权限警告对协作的干扰。
-
-建议范围：
-
-- `.gitignore`
-- `backend/pytest.ini`
-- 本地未跟踪临时目录
-- `docs/CLAUDE_WORKFLOW.md`
-- `docs/CODEX_WORKFLOW.md`
-
-验收方式：
-
-```powershell
-git status --short --ignored
-backend\.venv\Scripts\python.exe -m pytest backend\tests -q
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请整理本地临时目录和忽略规则，目标是减少 pytest 临时目录权限警告和无关产物干扰。先查看 git status --short --ignored、.gitignore、backend/pytest.ini、docs/CLAUDE_WORKFLOW.md 和 docs/CODEX_WORKFLOW.md。只能清理未跟踪的缓存、构建产物、临时测试目录和本地依赖，不得删除任何已跟踪源码、文档、设计参考图或用户数据。必要时微调 .gitignore 或测试临时目录说明。完成后运行 git status、后端测试，并更新 docs/CHANGELOG.md。执行任何递归删除前必须确认目标路径在当前仓库的临时/缓存目录内。
+请实施稻田智研平台工作包 WP8（地块画像）。删除 PlotDetailPage.vue 中写死的面积、品种和日期，改读 API。按 docs/DESIGN_SYSTEM.md 的"地块画像"重排：身份栏、生育进度（积温曲线 + 阶段分段 + 预计抽穗 / 成熟）、水位目标带主图与事件标记、环境小图、长势与调查、化验表、提醒历史、农事事件、批次来源。运行前端测试和构建，浏览器截图核对后提交，更新 USER_MANUAL 与 CHANGELOG。
 ```
 
-## 9. 部署与启动说明校验
+## WP9 指标对比与预警提醒页
 
-目标：让维护人员按文档能启动默认演示，不依赖数据库或真实数据文件。
-
-建议范围：
-
-- `README.md`
-- `docs/DEPLOYMENT.md`
-- `.env.example`
-- `frontend/.env.example`
-- `backend/alembic.ini`
-
-验收方式：
-
-```powershell
-backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
-npm --prefix frontend run dev
-npm --prefix frontend run build
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请校验并完善稻田智研平台的本地启动和部署说明。先阅读 README.md、docs/DEPLOYMENT.md、.env.example、frontend/.env.example 和 backend/alembic.ini。确认默认演示模式不需要数据库或本地数据文件，PostGIS 只作为可选正式层说明。修正文档中不准确、过时或容易误导的启动步骤，不引入新部署技术，不添加真实数据路径。完成后运行前端构建；如改到后端启动配置，运行后端测试。同步更新 docs/CHANGELOG.md。
+请实施稻田智研平台工作包 WP9。指标对比页：多地块趋势叠加为主图，排行图使用 scale_hint 或"与均值差值"视图，粒度可选。预警分析页改名"预警提醒"：类别统计带、筛选、三栏（列表 / 地图 / 详情含证据小图与阈值线）、明细表，数据改用 /api/reminders；迁移完成后删除前端对 /api/analysis/warnings 的依赖并在 docs/API.md 标注。运行前端测试和构建，浏览器截图核对后提交，更新 USER_MANUAL 与 CHANGELOG。
 ```
 
-## 10. 第一阶段发布检查
+## WP10 系统说明页
 
-目标：在进入第二阶段前，形成一份清晰的发布检查记录，说明已完成能力、验证命令、剩余风险和不做事项。
-
-建议范围：
-
-- 新增 `docs/RELEASE_CHECKLIST.md`
-- `docs/PROJECT_PLAN.md`
-- `docs/CHANGELOG.md`
-- `README.md`
-
-验收方式：
-
-```powershell
-backend\.venv\Scripts\python.exe -m pytest backend\tests -q
-npm --prefix frontend run test:overview
-npm --prefix frontend run test:page-linkage
-npm --prefix frontend run test:twin-analysis
-npm --prefix frontend run test:map
-npm --prefix frontend run build
-git status --short
-```
-
-Codex 提示词：
+**提示词**：
 
 ```text
-请为稻田智研平台整理第一阶段发布检查清单。先阅读 README.md、docs/PROJECT_PLAN.md、docs/API.md、docs/DATA_MODEL.md、docs/USER_MANUAL.md、docs/CHANGELOG.md 和当前测试脚本。新增 docs/RELEASE_CHECKLIST.md，按“发布范围、已完成能力、不做事项、演示路径、验证命令、数据合规检查、已知风险、进入第二阶段前置条件”组织。不要新增功能代码。完成后运行后端测试、前端四组服务测试和前端构建，更新 docs/CHANGELOG.md，并提交 Git。
+请实施稻田智研平台工作包 WP10（系统说明页）。按 docs/DESIGN_SYSTEM.md 重写 SystemDocsPage.vue：五层架构图、四层孪生、数据阶段 A/B/C 与当前模式、设备清单、提醒规则表、指标字典（都来自 API）、文档索引。去掉红绿渐变边界卡。运行构建与浏览器截图核对后提交，更新 USER_MANUAL 与 CHANGELOG。
 ```
 
-## 推荐执行节奏
+## WP11 报告导出
 
-第一轮只做任务 1、2、10，目标是把当前系统收口成可演示版本。  
-第二轮做任务 3、4、5、6，目标是针对演示中暴露的问题做小范围修复。  
-第三轮做任务 7、8、9，目标是提高后续协作和维护稳定性。
+**提示词**：
 
-如果时间有限，最短路径是：
+```text
+请实施稻田智研平台工作包 WP11（报告导出）。在地块画像和驾驶舱增加"导出报告"：打印样式表 + window.print()，隐藏导航与控件，页眉写场景、日期、数据模式与"模拟数据"标注；图表增加 ECharts 保存图片。不新增依赖。浏览器中实际打印预览核对后提交，更新 USER_MANUAL 与 CHANGELOG。
+```
 
-1. 完成演示脚本。
-2. 做六页浏览器回归。
-3. 修复阻碍演示的问题。
-4. 写发布检查清单。
-5. 跑完整验证并提交。
+## WP12 全站验收与文档回写
+
+运行全部后端与前端测试、构建；六页两种尺寸截图；按实际画面重写 `docs/USER_MANUAL.md`，校对 `docs/DEMO_SCRIPT.md`，更新 `docs/RELEASE_CHECKLIST.md` 与 `docs/PROJECT_INVENTORY.md`。
+
+## WP13 模拟实时模式（P1）
+
+后端演示时钟按设定倍速推进，`/api/realtime/latest` 返回新读数；前端开关进入实时模式后轮询刷新驾驶舱。为阶段 B 真实上报保留同一前端路径。
+
+## WP14 情景推演（P1）
+
+在同一 Mock 气象下分别模拟"常规淹灌"和"干湿交替"两种管理，比较全季灌水量、灌水次数、水位过程；结果在系统说明或单独面板展示，可作为毕设的量化实验。实施前先确认展示位置。
+
+## WP15 真实传感器接入方案（P2，只写方案）
+
+需要用户提供：传感器型号与测量项、主控板、上报协议与间隔、安装位置与坐标、供电与网络条件。方案应覆盖：MQTT 与 HTTP 取舍、设备注册、数据校准记录、断线缓存与补传、Mock 与真实切换、PostGIS 表结构与迁移。写成文档等待确认，不写代码。
+
+## WP16 仓库清理
+
+- `.worktrees/push-latest-safe`、`.worktrees/tailwind-shadcn-vue-migration` 对应分支已通过 PR 合并，可移除 worktree。
+- `backup/*` 两个分支确认无用后删除。
+- `git worktree list` 中停在 `30ae605`（detached HEAD）的 Codex 本机 worktree 有一处未提交的 `README.md` 改动，先看内容再决定是否移除。
+- `backend/` 下多个 pytest 临时目录有权限问题，清理并在 `.gitignore` 中统一忽略。
+- `main` 领先 `origin/main` 的提交，经用户授权后推送。

@@ -1,5 +1,26 @@
 # 变更记录
 
+## 2026-11-06
+
+### 文档更新（项目纠偏）
+
+- 新增 `docs/REALIGNMENT_2026-11.md`：记录 2026-11-05 浏览器实测发现的偏离（指标以养分为主、没有水位与气象、生育期和设备被删除、地块坐标在城市建成区、地图按质量标记单色填充、模拟数据差异过小、驾驶舱需滚动等）、根本原因，以及用户确认的决定：项目为大创兼毕设，按研究报告定位为"面向稻田水分管理与生育期识别的数字孪生平台"，先 Mock 后接真实传感器，只做智能提醒不做自动控制。
+- 重写 `docs/PROJECT_PLAN.md`：四层孪生、数据阶段 A/B/C、第一阶段 P0/P1/P2 范围、六页新定位、成功标准（历史回放 + 提醒、实时演示两个答辩场景）。
+- 重写 `AGENTS.md`、`README.md` 与项目 Codex skill：更新定位、边界、数据来源原则和智能提醒边界；新增"展示什么就先有什么数据，禁止前端写死、禁止因后端缺数据而删展示"规则；报告导出改为第一阶段前端功能。
+- 重写 `docs/METRIC_DICTIONARY.md`：v2 核心指标改为水位、水温、土温、气温、湿度、降水、长势；株高、LAI、SPAD 为辅助；新增有效积温派生指标；养分类降级为低频化验；删除 `maturity_prediction`。
+- 重写 `docs/DATA_MODEL.md`：新增 `Device`、`GrowthStageRecord`、`FarmEvent`、`ReminderRule`、`Reminder`，扩展场景、地块、指标、观测（时间精度到时、增加设备编号）和质量问题。
+- 重写 `docs/IMPORT_GUIDE.md` 为 Mock 数据与提醒规则指南：水田选址规则、寒地粳稻农时与分阶段水位目标、气象与水量平衡生成、8 个地块"性格"、设备与农事事件、W/E/G/D/Q 五类 16 条提醒规则、预期规模、阶段 B 待确认事项。
+- 重写 `docs/API.md`：区分当前已实现与 v2 规划接口（设备、气象、生育期、时间轴、农事事件、提醒、趋势对比、连续色阶图例等）。
+- 重写 `docs/ARCHITECTURE.md`（五层架构与四层孪生落点）、`docs/DESIGN_SYSTEM.md`（v2 参数、色阶、六页布局、地图、时间轴与回放、报告导出、数据真实性规则）、`docs/FRONTEND_GUIDE.md`、`docs/BACKEND_GUIDE.md`、`docs/DEPLOYMENT.md`。
+- 重写 `docs/NEXT_ACTION_TODO.md` 为 WP0 – WP16 工作包，含验收标准与可复制提示词；重写 `docs/DEMO_SCRIPT.md` 为 v2 目标脚本、`docs/RELEASE_CHECKLIST.md` 为 v2 核对清单、`docs/PROJECT_INVENTORY.md` 为现状与差距；`docs/USER_MANUAL.md` 顶部注明描述的是旧版页面。
+- 更新 `docs/CLAUDE_WORKFLOW.md`、`docs/CODEX_WORKFLOW.md` 的定位、确认事项与文档同步表。
+- 历史设计规格（`docs/superpowers/`）保持原样，仅作参考。
+
+### 验证
+
+- 纯文档改动，未修改代码、配置、依赖或运行时行为，未运行后端与前端测试。
+- 2026-11-05 已用 Claude 内置浏览器实际打开六页并截图核对，确认此前"管理员策略拦截 localhost"的限制已解除；本次纠偏中的偏离清单基于该次实测。
+
 ## 2026-09-06
 
 ### 修复

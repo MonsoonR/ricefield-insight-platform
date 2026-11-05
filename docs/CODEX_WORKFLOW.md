@@ -4,17 +4,19 @@
 
 Codex 当前可以参与本项目开发，不再处于暂停状态。本文件记录 Codex 继续推进“稻田数字孪生演示平台”时的执行方式；通用规则以 `AGENTS.md` 和 `README.md` 为准。
 
-当前主线是把系统功能、工程结构、接口契约、模拟数据和文档体系做扎实，不以大创答辩 PPT 作为核心开发任务。第一阶段仍聚焦场景驾驶舱、Cesium 地图孪生、地块画像、指标对比、预警分析和系统说明六页闭环。
+2026-11-06 起项目按 `docs/REALIGNMENT_2026-11.md` 纠偏：本项目是用户的大创兼毕业设计，定位为面向稻田水分管理与生育期识别的数字孪生平台。需求基线是 `docs/PROJECT_PLAN.md`，按 `docs/NEXT_ACTION_TODO.md` 的工作包顺序实施（先 Mock 数据与提醒，再页面）。
 
-## 前端 UI 重构约束
+## 实施约束
 
-当前前端栈为 Vue 3 + TypeScript + Vite + Tailwind CSS + shadcn-vue + Reka UI + lucide-vue-next + ECharts + CesiumJS + Axios；Vue Router 与 Pinia 保留。Ant Design Vue 已从运行时和依赖树移除，不再重复执行迁移计划。
-
-当前按用户要求继续六页视觉重构。先看 `docs/PROJECT_INVENTORY.md` 区分当前代码、兼容入口与历史设计，再按 `docs/DESIGN_SYSTEM.md` 和 `docs/FRONTEND_GUIDE.md` 实施。不改变后端 API、数据模型和模拟场景边界。浏览器实际画面未核对时，必须将视觉验收标为待完成，不能用构建通过代替。
+- 前端栈为 Vue 3 + TypeScript + Vite + Tailwind CSS + shadcn-vue + Reka UI + lucide-vue-next + ECharts + CesiumJS + Axios；Vue Router 与 Pinia 保留。不重新迁移框架，不新增 UI 库。
+- 页面需要而后端没有的数据（气象、水位、设备、生育期、农事、提醒），先在 Mock 生成器、指标字典、数据模型和 API 中补齐，再展示。不在前端写死，也不删掉需求里的展示。
+- 智能提醒只提醒不控制，每条可追溯规则、阈值、生育期与读数；不输出施肥用药处方。
+- 先看 `docs/PROJECT_INVENTORY.md` 区分当前代码与 v2 目标，再按 `docs/DESIGN_SYSTEM.md`、`docs/FRONTEND_GUIDE.md`、`docs/API.md` 实施。
+- 涉及 UI 的改动必须浏览器截图核对，不能用构建通过代替视觉验收。
 
 ## 分支使用
 
-2026-09-05 核对时当前活跃分支为 `main`；此前的 `claude/digital-twin-dev` 记录保留作历史参考。后续仍默认使用现场核对的当前活跃分支；切换分支、push、创建 PR 或改写历史的授权要求保持不变。
+2026-11-06 核对时当前活跃分支为 `main`；此前的 `claude/digital-twin-dev` 记录保留作历史参考。后续仍默认使用现场核对的当前活跃分支；切换分支、push、创建 PR 或改写历史的授权要求保持不变。
 
 任务开始先执行：
 
@@ -50,10 +52,10 @@ git log --oneline -n 8
 
 ## 必须先确认的事项
 
-- 改变项目规划、技术栈、MVP 边界或目录结构。
-- 修改数据模型、指标字典、API 契约、导入契约的结构性规则。
-- 引入新依赖、新数据库方案、权限系统、复杂三维能力、自动报告、多项目管理或复杂空间分析。
-- 恢复 Excel、GeoJSON、PDF、图片等文件导入主线，或加入真实客户数据文件。
+- 改变项目规划、技术栈、第一阶段边界或目录结构（已写入 `docs/NEXT_ACTION_TODO.md` 的工作包视为已确认）。
+- 超出工作包描述的数据模型、指标字典、API 契约结构性调整。
+- 引入新依赖、设备接入协议（MQTT / HTTP）、大模型或机器学习模型、新数据库方案、权限系统、复杂三维能力、后台定时报告、多项目管理或复杂空间分析。
+- 恢复 Excel、GeoJSON、PDF、图片等文件导入主线，或加入外部客户真实数据文件。
 - 改变当前分支策略、推送策略、发布策略或从其他分支重建主线。
 
 ## 验证命令
@@ -83,13 +85,14 @@ npm --prefix frontend run build
 | API 路径、请求或响应结构 | `docs/API.md` |
 | 页面结构、路由 | `docs/FRONTEND_GUIDE.md`、`docs/USER_MANUAL.md` |
 | 设计规范 | `docs/DESIGN_SYSTEM.md` |
-| 模拟数据生成规则 | `docs/IMPORT_GUIDE.md` |
+| Mock 数据生成规则、提醒规则与阈值 | `docs/IMPORT_GUIDE.md` |
+| 项目范围、工作包 | `docs/PROJECT_PLAN.md`、`docs/NEXT_ACTION_TODO.md` |
 | 后端服务、依赖 | `docs/BACKEND_GUIDE.md` |
 | 部署方式 | `docs/DEPLOYMENT.md` |
 | 协作流程 | `README.md`、`AGENTS.md`、`docs/CLAUDE_WORKFLOW.md`、`docs/CODEX_WORKFLOW.md` |
 | 任意实际更新 | `docs/CHANGELOG.md` |
 
-`docs/IMPORT_GUIDE.md` 保留文件名，但当前内容是模拟场景与数据生成指南，不代表第一阶段恢复文件导入中心。
+`docs/IMPORT_GUIDE.md` 保留文件名，但当前内容是 Mock 数据与提醒规则指南，不代表恢复文件导入中心。
 
 ## 提交要求
 
