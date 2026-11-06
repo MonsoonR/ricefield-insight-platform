@@ -57,26 +57,27 @@
           </Button>
           <Button :disabled="loading || !filteredFeatureCollection.features.length" variant="outline" size="sm" @click="selectFirstPlot">定位首个</Button>
           <Button variant="outline" size="sm" @click="clearSelection">清除</Button>
+          <div class="map-playback" role="group" aria-label="回放">
+            <button type="button" aria-label="前一天" :disabled="loading" @click="stepDate(-1)">‹</button>
+            <button type="button" :aria-label="playback.playing ? '暂停回放' : '播放回放'" class="map-playback__play" @click="togglePlayback">
+              {{ playback.playing ? '❚❚' : '▶' }}
+            </button>
+            <button type="button" aria-label="后一天" :disabled="loading" @click="stepDate(1)">›</button>
+          </div>
         </div>
         <CesiumMapPanel
           title=""
           :feature-collection="filteredFeatureCollection"
           :loading="loading"
           :selected-plot-id="selectedPlotId"
-          :height="560"
+          :height="620"
+          :devices="devices"
+          :legend="mapLegend"
+          :legend-title="currentMetricName"
+          :value-unit="currentMetric?.unit"
           @plot-click="handlePlotClick"
           @imagery-error="imageryError = $event"
-        >
-          <template #legend>
-            <div class="map-legend">
-              <strong>{{ currentMetricName }}</strong>
-              <span><i class="legend-good" />有效数据</span>
-              <span><i class="legend-warning" />临界/缺失</span>
-              <span><i class="legend-error" />异常/错误</span>
-              <span><i class="legend-empty" />无数据</span>
-            </div>
-          </template>
-        </CesiumMapPanel>
+        />
       </TwinMapPanel>
 
       <InspectorPanel
@@ -112,6 +113,22 @@
               <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.observed_at || filters.observedAt || '--' }}</dd>
             </div>
             <div class="map-inspector-row">
+              <dt>生育期</dt>
+              <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.stage_name || summary?.current_stage_name || '--' }}</dd>
+            </div>
+            <div class="map-inspector-row">
+              <dt>地块提醒</dt>
+              <dd class="m-0 text-right text-sm font-medium">
+                {{ selectedProperties?.open_reminder_count ? `${selectedProperties.open_reminder_count} 条（${levelLabel(selectedProperties.max_reminder_level)}）` : '无' }}
+              </dd>
+            </div>
+            <div class="map-inspector-row">
+              <dt>日内范围</dt>
+              <dd class="m-0 text-right text-sm font-medium">
+                {{ selectedProperties?.value_min != null ? `${selectedProperties.value_min} ~ ${selectedProperties.value_max} ${selectedProperties.unit ?? ''}` : '--' }}
+              </dd>
+            </div>
+            <div class="map-inspector-row">
               <dt>观测批次</dt>
               <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.batch_id || '--' }}</dd>
             </div>
@@ -142,7 +159,7 @@
       </DataPanel>
     </section>
 
-    <DataPanel class="map-table-dock" title="关键指标表 · 最新快照" description="各指标最近一次观测及其批次、来源和质量状态，不随地图所选日期回溯。">
+    <DataPanel class="map-table-dock" title="关键指标表 · 截至所选日期" description="各指标截至所选日期的最近一次观测（按日聚合），含批次、来源和质量状态。">
       <div v-if="seriesLoading" class="py-8 text-center text-sm text-muted-foreground">正在加载关键指标...</div>
       <div v-else-if="!summaryRows.length" class="py-8 text-center text-sm text-muted-foreground">选择地块后查看关键指标</div>
       <Table v-else>
@@ -177,6 +194,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import {
+  fetchCurrentScenario,
   fetchDates,
   fetchMapLayers,
   fetchMetrics,
@@ -215,10 +233,15 @@ import {
   StatusBadge,
   TwinMapPanel,
 } from '@/components/workbench';
+import { fetchDevices } from '@/api/twin';
 import { findFeatureByPlotId } from '@/services/mapAnalysis';
+import { buildWaterLevelOption } from '@/services/overviewCharts';
+import { usePlaybackStore } from '@/stores/playback';
 import type {
+  Device,
   MapFeatureCollection,
   MapFeatureProperties,
+  MapLegend,
   Metric,
   MetricSeries,
   PlotSeriesResponse,
@@ -242,6 +265,10 @@ const selectedProperties = ref<MapFeatureProperties>();
 const summary = ref<PlotSummaryResponse>();
 const series = ref<PlotSeriesResponse>();
 const plotKeyword = ref('');
+const devices = ref<Device[]>([]);
+const mapLegend = ref<MapLegend | null>(null);
+const playback = usePlaybackStore();
+const LEVEL_RANK: Record<string, number> = { info: 0, attention: 1, warning: 2, critical: 3 };
 let suppressFilterReload = false;
 let mapRequestId = 0;
 let selectedPlotRequestId = 0;
@@ -309,7 +336,11 @@ const validRate = computed(() => {
   return Math.round((valid / features.length) * 1000) / 10;
 });
 
-const plotTrendOption = computed<EChartsOption>(() => ({
+const plotTrendOption = computed<EChartsOption>(() => (activeSeries.value?.target_band?.length
+  ? buildWaterLevelOption({ ...activeSeries.value, points: selectedSeriesPoints.value }, filters.observedAt)
+  : plotTrendLineOption.value));
+
+const plotTrendLineOption = computed<EChartsOption>(() => ({
   tooltip: { trigger: 'axis' },
   grid: { top: 24, right: 18, bottom: 28, left: 42 },
   xAxis: { type: 'category', data: selectedSeriesPoints.value.map((point) => point.observed_at), boundaryGap: false },
@@ -344,6 +375,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  playback.pause();
   disposed = true;
   mapRequestId += 1;
   selectedPlotRequestId += 1;
@@ -355,7 +387,20 @@ watch(
     if (suppressFilterReload) {
       return;
     }
+    if (filters.observedAt && filters.observedAt !== playback.currentDate) {
+      playback.setDate(filters.observedAt);
+    }
     void loadMap();
+  },
+);
+
+// 回放日期与驾驶舱共用：在其它页面或本页回放条改了日期，地图跟着切换。
+watch(
+  () => playback.currentDate,
+  (date) => {
+    if (date && date !== filters.observedAt && dates.value.includes(date)) {
+      filters.observedAt = date;
+    }
   },
 );
 
@@ -377,13 +422,27 @@ async function initialize() {
   loading.value = true;
   suppressFilterReload = true;
   try {
-    const [metricData, dateData] = await Promise.all([fetchMetrics(), fetchDates()]);
+    const [metricData, dateData, scenario] = await Promise.all([fetchMetrics(), fetchDates(), fetchCurrentScenario()]);
     if (disposed) return;
     metrics.value = metricData.items;
     dates.value = dateData.items;
-    filters.metricCode = metricData.items[0]?.metric_code;
-    filters.observedAt = dateData.items[dateData.items.length - 1];
+    if (!playback.seasonStart && dateData.items.length) {
+      playback.initSeason({
+        start: dateData.items[0],
+        end: dateData.items[dateData.items.length - 1],
+        defaultDate: scenario?.default_date ?? dateData.items[dateData.items.length - 1],
+      });
+    }
+    filters.metricCode = metricData.items.some((item) => item.metric_code === 'water_level')
+      ? 'water_level'
+      : metricData.items[0]?.metric_code;
+    filters.observedAt = playback.currentDate && dateData.items.includes(playback.currentDate)
+      ? playback.currentDate
+      : dateData.items[dateData.items.length - 1];
     await loadMap();
+    if (!disposed && !routePlotId.value && !selectedPlotId.value) {
+      selectDefaultPlot();
+    }
   } catch (currentError) {
     if (!disposed) error.value = getApiErrorMessage(currentError, '地图筛选数据加载失败。');
   } finally {
@@ -412,6 +471,8 @@ async function loadMap() {
     }
 
     featureCollection.value = response.layers[0]?.feature_collection ?? emptyCollection;
+    mapLegend.value = response.legend ?? null;
+    void loadDevices(requestId, filters.observedAt);
     if (selectRoutePlotFromCurrentLayer(true)) {
       return;
     }
@@ -443,8 +504,33 @@ async function handlePlotClick(properties: MapFeatureProperties) {
   }
   selectedPlotId.value = properties.plot_id;
   selectedProperties.value = properties;
+  playback.selectPlot(properties.plot_id);
   void syncPlotQuery(properties.plot_id);
   await loadSelectedPlot();
+}
+
+/** 首次进入且未指定地块时：沿用驾驶舱选中的地块，否则选提醒级别最高的地块，避免右侧空态。 */
+function selectDefaultPlot() {
+  const features = filteredFeatureCollection.value.features.map((feature) => feature.properties);
+  const shared = features.find((item) => item.plot_id === playback.selectedPlotId);
+  const ranked = [...features].sort((a, b) =>
+    (LEVEL_RANK[b.max_reminder_level ?? ''] ?? -1) - (LEVEL_RANK[a.max_reminder_level ?? ''] ?? -1),
+  );
+  const target = shared ?? ranked[0];
+  if (target?.plot_id) {
+    void handlePlotClick(target);
+  }
+}
+
+async function loadDevices(requestId: number, date?: string) {
+  try {
+    const response = await fetchDevices(date);
+    if (requestId === mapRequestId && !disposed) {
+      devices.value = response.items;
+    }
+  } catch {
+    if (requestId === mapRequestId) devices.value = [];
+  }
 }
 
 async function loadSelectedPlot() {
@@ -458,7 +544,7 @@ async function loadSelectedPlot() {
   seriesLoading.value = true;
   try {
     const [summaryData, seriesData] = await Promise.all([
-      fetchPlotSummary(selectedPlotId.value),
+      fetchPlotSummary(selectedPlotId.value, filters.observedAt),
       fetchPlotSeries({ plotId: selectedPlotId.value, metricCode: filters.metricCode }),
     ]);
     if (requestId === selectedPlotRequestId) {
@@ -474,6 +560,19 @@ async function loadSelectedPlot() {
       seriesLoading.value = false;
     }
   }
+}
+
+function stepDate(days: number) {
+  playback.pause();
+  playback.step(days);
+}
+
+function togglePlayback() {
+  playback.toggle();
+}
+
+function levelLabel(level?: string | null) {
+  return ({ info: '提示', attention: '关注', warning: '预警', critical: '严重' } as Record<string, string>)[level ?? ''] ?? '--';
 }
 
 function selectFirstPlot() {
@@ -557,6 +656,34 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
 
 .map-stage-surface :deep(.map-panel__canvas) {
   border-radius: 0;
+}
+
+.map-playback {
+  display: inline-flex;
+  overflow: hidden;
+  margin-left: auto;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius);
+}
+
+.map-playback button {
+  min-width: 32px;
+  height: 32px;
+  border: 0;
+  background: var(--rf-surface);
+  color: var(--rf-text);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.map-playback button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.map-playback .map-playback__play {
+  background: var(--rf-primary);
+  color: #fff;
 }
 
 .map-command-overlay {

@@ -2,7 +2,18 @@
 
 import type { EChartsOption } from 'echarts';
 
-import type { MetricSeries } from '@/types/api';
+import type { FarmEvent, MetricSeries } from '@/types/api';
+
+/** 水分管理相关的农事事件在水位图上的标记。 */
+export const EVENT_MARKERS: Record<string, { symbol: string; color: string; label: string }> = {
+  irrigation: { symbol: 'triangle', color: '#2B7FB8', label: '复水' },
+  drainage: { symbol: 'path://M0,0 L10,0 L5,10 Z', color: '#8A6A3F', label: '排水' },
+  deep_water_protection: { symbol: 'diamond', color: '#3B7BBF', label: '深水护胎' },
+  mid_season_drying: { symbol: 'rect', color: '#C99A2E', label: '晒田' },
+  final_drainage: { symbol: 'rect', color: '#8A6A3F', label: '断水落干' },
+  ridge_repair: { symbol: 'pin', color: '#247452', label: '田埂修补' },
+  sensor_maintenance: { symbol: 'pin', color: '#6B7280', label: '设备维护' },
+};
 
 const AXIS_LABEL = { color: '#566760', fontSize: 11 };
 const SPLIT_LINE = { lineStyle: { color: '#E4EAE5' } };
@@ -79,6 +90,31 @@ export function buildWaterLevelOption(series: MetricSeries | undefined, currentD
       },
     ],
   };
+}
+
+/** 水位 + 目标带 + 复水 / 排水 / 晒田等农事标记（地块画像使用）。 */
+export function buildWaterManagementOption(series: MetricSeries | undefined, events: FarmEvent[], currentDate?: string): EChartsOption {
+  const base = buildWaterLevelOption(series, currentDate);
+  const dates = new Set(series?.points.map((point) => point.observed_at) ?? []);
+  const values = new Map(series?.points.map((point) => [point.observed_at, point.value]) ?? []);
+  const markPoints = events
+    .filter((event) => EVENT_MARKERS[event.event_type] && dates.has(event.started_at.slice(0, 10)))
+    .map((event) => {
+      const day = event.started_at.slice(0, 10);
+      const marker = EVENT_MARKERS[event.event_type];
+      const value = values.get(day);
+      return {
+        name: marker.label,
+        coord: [day, typeof value === 'number' ? value : 0],
+        symbol: marker.symbol,
+        symbolSize: 11,
+        itemStyle: { color: marker.color },
+        label: { show: false },
+      };
+    });
+  const lineSeries = (base.series as Array<Record<string, unknown>>)[2];
+  lineSeries.markPoint = { data: markPoints };
+  return base;
 }
 
 export function buildWeatherOption(series: MetricSeries[], currentDate?: string): EChartsOption {

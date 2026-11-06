@@ -48,6 +48,23 @@
       </div>
     </section>
 
+    <section v-if="growth" class="plot-growth panel">
+      <header class="plot-growth__header">
+        <div>
+          <h3 class="section-title">生育进度</h3>
+          <p class="section-subtitle">
+            自插秧日 {{ growth.transplant_date ?? '--' }} 起累计有效积温（基准 10 °C）；色块为按积温估计的生育期，截至 {{ asOfDate || '季末' }}。
+          </p>
+        </div>
+        <dl class="plot-growth__facts">
+          <div><dt>当前生育期</dt><dd>{{ summary?.current_stage_name ?? '--' }}</dd></div>
+          <div><dt>预计抽穗</dt><dd>{{ growth.expected_heading_date ?? '--' }}</dd></div>
+          <div><dt>预计成熟</dt><dd>{{ growth.expected_maturity_date ?? '--' }}</dd></div>
+        </dl>
+      </header>
+      <EChartView :option="growthOption" :height="200" />
+    </section>
+
     <div class="plot-body">
       <aside class="plot-info panel">
         <h3 class="section-title">基础信息</h3>
@@ -151,34 +168,38 @@
 
       <section class="warnings-panel panel">
         <header class="warnings-panel__header">
-          <h3 class="section-title">预警与建议</h3>
-          <RouterLink to="/warnings" class="rf-action-link">查看全部</RouterLink>
+          <h3 class="section-title">提醒历史</h3>
+          <RouterLink to="/warnings" class="rf-action-link">预警提醒页</RouterLink>
         </header>
-        <EmptyState v-if="plotWarnings.length === 0" compact description="当前地块暂无预警" />
-        <ul v-else class="warnings-list">
-          <li v-for="item in plotWarnings.slice(0, 5)" :key="item.warning_id">
-            <StatusTag :status="item.warning_type" />
-            <div class="warnings-list__body">
-              <strong>{{ item.metric_name }}</strong>
-              <span>{{ item.message }}</span>
-            </div>
-            <small>{{ item.observed_at }}</small>
-          </li>
-        </ul>
-        <div class="suggestions">
-          <h4>建议措施</h4>
-          <ul>
-            <li v-for="suggestion in suggestions" :key="suggestion">{{ suggestion }}</li>
-          </ul>
+        <p class="plot-history__summary">
+          截至 {{ asOfDate || '季末' }} 共 {{ plotReminders.length }} 条：
+          <span v-for="(count, category) in reminderCountsByCategory" :key="category">
+            {{ reminderCategoryLabel[category as ReminderCategoryCode] ?? category }} {{ count }}
+          </span>
+        </p>
+        <EmptyState v-if="plotReminders.length === 0" compact description="该地块暂无提醒" />
+        <div v-else class="plot-history__list">
+          <ReminderCard v-for="item in plotReminders.slice(0, 8)" :key="item.reminder_id" :reminder="item" compact />
         </div>
+        <p class="plot-history__note">提醒由可解释规则生成，只作提示，需结合田间实际确认。</p>
       </section>
 
       <section class="plot-note-panel panel">
-        <h3 class="section-title">地块备注</h3>
-        <div class="plot-note-panel__empty">
-          <span>暂无备注信息</span>
-          <small>当前仅展示备注占位，不保存到后端。</small>
-        </div>
+        <h3 class="section-title">农事事件</h3>
+        <p class="plot-history__summary">
+          复水 {{ routineCounts.irrigation }} 次 · 排水 {{ routineCounts.drainage }} 次（日常操作已标在水位图上）
+        </p>
+        <EmptyState v-if="keyEvents.length === 0" compact description="暂无关键农事记录" />
+        <ol v-else class="plot-events">
+          <li v-for="event in keyEvents" :key="event.event_id">
+            <time>{{ event.started_at.slice(5, 10) }}</time>
+            <div>
+              <strong>{{ event.event_name }}</strong>
+              <span>{{ event.description }}</span>
+            </div>
+          </li>
+        </ol>
+        <p class="plot-history__note">来源：模拟农事记录（Mock）</p>
       </section>
     </div>
   </PageContainer>
@@ -202,18 +223,23 @@ import {
   fetchPlots,
   fetchPlotSeries,
   fetchPlotSummary,
-  fetchWarnings,
   getApiErrorMessage,
 } from '@/api';
+import { fetchFarmEvents, fetchGrowthStages, fetchReminders } from '@/api/twin';
 import {
   DataTable,
   EChartView,
   EmptyState,
   ErrorState,
   PageContainer,
+  ReminderCard,
   SelectControl,
   StatusTag,
 } from '@/components/base';
+import { buildWaterManagementOption } from '@/services/overviewCharts';
+import { buildGrowthProgressOption } from '@/services/plotProfileCharts';
+import { usePlaybackStore } from '@/stores/playback';
+import { reminderCategoryLabel, type ReminderCategoryCode } from '@/utils/status';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
@@ -224,12 +250,14 @@ import {
 import { mapQualityToStatus, type StatusLevel } from '@/utils/status';
 import type { TableColumnsType } from '@/types/table';
 import type {
+  FarmEvent,
+  GrowthStagesResponse,
   Metric,
   MetricSeries,
   Plot,
   PlotSeriesResponse,
   PlotSummaryResponse,
-  WarningItem,
+  Reminder,
 } from '@/types/api';
 
 interface MetricSnap {
@@ -254,7 +282,11 @@ const plots = ref<Plot[]>([]);
 const metrics = ref<Metric[]>([]);
 const summary = ref<PlotSummaryResponse>();
 const series = ref<PlotSeriesResponse>();
-const allWarnings = ref<WarningItem[]>([]);
+const playback = usePlaybackStore();
+const asOfDate = computed(() => playback.currentDate);
+const growth = ref<GrowthStagesResponse>();
+const plotReminders = ref<Reminder[]>([]);
+const plotEvents = ref<FarmEvent[]>([]);
 const selectedTrendMetric = ref<string | undefined>('');
 const trendRange = ref<string>('30');
 const trendRangeOptions = [
@@ -317,6 +349,7 @@ const latestDataSource = computed(() => sourceLabel(latestObservation.value?.dat
 
 const summaryFacts = computed(() => [
   { label: '地块面积', value: plotArea.value },
+  { label: '当前生育期', value: summary.value?.current_stage_name ?? '--' },
   { label: '水稻品种', value: riceVariety.value },
   { label: '最近观测', value: latestDate.value },
   { label: '数据来源', value: latestDataSource.value },
@@ -390,19 +423,35 @@ const activeSeries = computed<MetricSeries | undefined>(() =>
   series.value?.series.find((s) => s.metric_code === selectedTrendMetric.value),
 );
 
+/** 趋势截至回放日期（未回放时截至最新观测），与驾驶舱、地图页口径一致。 */
 const trendPoints = computed(() => {
-  const points = [...(activeSeries.value?.points ?? [])].sort((a, b) => a.observed_at.localeCompare(b.observed_at));
+  const sorted = [...(activeSeries.value?.points ?? [])].sort((a, b) => a.observed_at.localeCompare(b.observed_at));
+  const points = asOfDate.value ? sorted.filter((p) => p.observed_at <= asOfDate.value) : sorted;
   if (trendRange.value === 'all') return points;
   const days = parseInt(trendRange.value, 10);
   if (!days || points.length === 0) return points;
   const latestPointDate = points[points.length - 1].observed_at;
-  const cutoff = new Date(`${latestPointDate}T00:00:00`);
-  cutoff.setDate(cutoff.getDate() - days + 1);
+  const cutoff = new Date(`${latestPointDate}T00:00:00Z`);
+  cutoff.setUTCDate(cutoff.getUTCDate() - days + 1);
   const cutoffStr = cutoff.toISOString().slice(0, 10);
   return points.filter((p) => p.observed_at >= cutoffStr);
 });
 
-const trendOption = computed<EChartsOption>(() => {
+const trendOption = computed<EChartsOption>(() => (activeSeries.value?.target_band?.length
+  ? buildWaterManagementOption({ ...activeSeries.value, points: trendPoints.value }, plotEvents.value, asOfDate.value)
+  : trendLineOption.value));
+
+const growthOption = computed(() => buildGrowthProgressOption(growth.value, asOfDate.value));
+
+const keyEvents = computed(() =>
+  plotEvents.value.filter((event) => !['irrigation', 'drainage'].includes(event.event_type)),
+);
+const routineCounts = computed(() => ({
+  irrigation: plotEvents.value.filter((event) => event.event_type === 'irrigation').length,
+  drainage: plotEvents.value.filter((event) => event.event_type === 'drainage').length,
+}));
+
+const trendLineOption = computed<EChartsOption>(() => {
   const metric = activeSeries.value;
   const metricDef = metrics.value.find((m) => m.metric_code === selectedTrendMetric.value);
   const normalRange = metricDef?.normal_range;
@@ -445,18 +494,16 @@ const trendOption = computed<EChartsOption>(() => {
   };
 });
 
-const plotWarnings = computed(() =>
-  allWarnings.value.filter((w) => w.plot_id === selectedPlotId.value).slice(0, 5),
-);
-
-const suggestions = computed(() => {
-  const base = ['建议复核田间观测情况', '建议结合历史趋势和田间管理记录综合判断', '建议持续关注后续变化'];
-  if (plotWarnings.value.length === 0) return ['当前地块状态正常，建议保持常规观测频率。'];
-  return base;
+const reminderCountsByCategory = computed(() => {
+  const counts: Record<string, number> = {};
+  plotReminders.value.forEach((item) => { counts[item.category] = (counts[item.category] ?? 0) + 1; });
+  return counts;
 });
 
 const batchRows = computed(() => {
-  const points = (series.value?.series ?? []).flatMap((item) => item.points);
+  const points = (series.value?.series ?? [])
+    .flatMap((item) => item.points)
+    .filter((point) => !asOfDate.value || point.observed_at <= asOfDate.value);
   const batchMap = new Map<string, {
     batch_id: string;
     observed_at: string;
@@ -519,14 +566,12 @@ async function initialize() {
   loading.value = true;
   error.value = '';
   try {
-    const [plotData, metricData, warningData] = await Promise.all([
+    const [plotData, metricData] = await Promise.all([
       fetchPlots(),
       fetchMetrics(),
-      fetchWarnings(),
     ]);
     plots.value = plotData.items;
     metrics.value = metricData.items;
-    allWarnings.value = warningData.items;
     selectedPlotId.value = selectedPlotId.value || plotData.items[0]?.plot_id || '';
     await loadPlot();
   } catch (currentError) {
@@ -543,12 +588,18 @@ async function loadPlot() {
   error.value = '';
   plotNotFound.value = false;
   try {
-    const [summaryData, seriesData] = await Promise.all([
-      fetchPlotSummary(requestPlan.summaryPlotId),
+    const [summaryData, seriesData, growthData, reminderData, eventData] = await Promise.all([
+      fetchPlotSummary(requestPlan.summaryPlotId, asOfDate.value || undefined),
       fetchPlotSeries(requestPlan.seriesFilters),
+      fetchGrowthStages(requestPlan.summaryPlotId),
+      fetchReminders({ plotId: requestPlan.summaryPlotId, endDate: asOfDate.value || undefined }),
+      fetchFarmEvents({ plotId: requestPlan.summaryPlotId, endDate: asOfDate.value || undefined }),
     ]);
     summary.value = summaryData;
     series.value = seriesData;
+    growth.value = growthData;
+    plotReminders.value = reminderData.items;
+    plotEvents.value = eventData.items;
     const nextMetric = seriesData.series.find((item) => item.metric_code === 'water_level') ?? seriesData.series[0];
     if (!selectedTrendMetric.value && nextMetric) {
       selectedTrendMetric.value = nextMetric.metric_code;
@@ -983,6 +1034,100 @@ function calculatePolygonAreaMu(plot: Plot) {
   color: var(--rf-text-soft);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.plot-growth {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+}
+
+.plot-growth__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.plot-growth__facts {
+  display: flex;
+  gap: 20px;
+  margin: 0;
+}
+
+.plot-growth__facts div {
+  display: grid;
+  gap: 2px;
+}
+
+.plot-growth__facts dt {
+  color: var(--rf-text-muted);
+  font-size: 12px;
+}
+
+.plot-growth__facts dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot-history__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  color: var(--rf-text-muted);
+  font-size: 12px;
+}
+
+.plot-history__list {
+  display: grid;
+  gap: 6px;
+  max-height: 340px;
+  overflow: auto;
+}
+
+.plot-history__note {
+  margin: 8px 0 0;
+  color: var(--rf-text-soft);
+  font-size: 11px;
+}
+
+.plot-events {
+  display: grid;
+  gap: 8px;
+  max-height: 340px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.plot-events li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rf-border-soft);
+}
+
+.plot-events time {
+  color: var(--rf-primary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.plot-events strong {
+  display: block;
+  font-size: 13px;
+}
+
+.plot-events span {
+  color: var(--rf-text-muted);
+  font-size: 12px;
 }
 
 .suggestions {

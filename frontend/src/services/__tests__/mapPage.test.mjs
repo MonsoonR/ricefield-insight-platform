@@ -6,6 +6,7 @@ import { parse, compileScript } from '@vue/compiler-sfc';
 import ts from 'typescript';
 import * as vue from 'vue';
 import * as mapAnalysis from '../mapAnalysis.ts';
+import * as overviewCharts from '../overviewCharts.ts';
 
 // Execute the actual page setup with real Vue watchers and controlled HTTP promises.
 // This checks async page state; it does not render DOM, WebGL or browser screenshots.
@@ -52,8 +53,17 @@ async function pageFixture(t, query = {}) {
     fetchMapLayers: async () => layer(properties(), properties('B01')),
     fetchPlotSummary: async (plotId) => ({ plot: { plot_id: plotId }, latest_observations: [] }),
     fetchPlotSeries: async ({ plotId, metricCode }) => seriesFor(plotId, metricCode),
+    fetchCurrentScenario: async () => ({ default_date: '2026-05-02' }),
     getApiErrorMessage: (_error, fallback) => fallback,
   };
+  // 回放 store 替身：只记录日期与选中地块；不启动定时器。
+  const playback = vue.reactive({
+    seasonStart: '', seasonEnd: '', defaultDate: '', currentDate: '', selectedPlotId: undefined, playing: false,
+    initSeason(season) { this.seasonStart = season.start; this.seasonEnd = season.end; this.defaultDate = season.defaultDate; },
+    setDate(date) { this.currentDate = date; },
+    selectPlot(plotId) { this.selectedPlotId = plotId; },
+    step() {}, toggle() {}, pause() {},
+  });
   const mounted = [];
   const unmounted = [];
   const scope = vue.effectScope();
@@ -65,6 +75,9 @@ async function pageFixture(t, query = {}) {
       useRouter: () => ({ replace: async ({ query }) => { route.query = { ...query }; } }),
     };
     if (id === '@/api') return api;
+    if (id === '@/api/twin') return { fetchDevices: async () => ({ items: [] }) };
+    if (id === '@/stores/playback') return { usePlaybackStore: () => playback };
+    if (id === '@/services/overviewCharts') return overviewCharts;
     if (id === '@/services/mapAnalysis') return mapAnalysis;
     if (id.startsWith('@/components/')) return {};
     throw new Error(`Unexpected dependency: ${id}`);
@@ -75,8 +88,25 @@ async function pageFixture(t, query = {}) {
   t.after(dispose);
   mounted.forEach((fn) => fn());
   await flush();
-  return { page, api, route, dispose };
+  return { page, api, route, dispose, playback };
 }
+
+test('first visit without route selection picks a plot and shares it with playback', async (t) => {
+  const { page, playback } = await pageFixture(t);
+  assert.equal(page.selectedPlotId.value, 'A01');
+  assert.equal(playback.selectedPlotId, 'A01');
+  assert.equal(page.filters.observedAt, '2026-05-02');
+});
+
+test('changing the shared playback date refreshes the map date', async (t) => {
+  const { page, playback } = await pageFixture(t);
+  playback.currentDate = '2026-05-01';
+  await flush();
+  assert.equal(page.filters.observedAt, '2026-05-01');
+  page.filters.observedAt = '2026-05-02';
+  await flush();
+  assert.equal(playback.currentDate, '2026-05-02');
+});
 
 test('selected route plot refreshes its value, date and trend after filters change', async (t) => {
   const { page, api, route } = await pageFixture(t);
