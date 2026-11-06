@@ -36,7 +36,7 @@ export const routes = [
         path: 'warnings',
         name: 'warnings',
         component: () => import('@/pages/WarningAnalysisPage.vue'),
-        meta: { title: '预警分析', subtitle: '识别数据异常与农情风险，辅助科学决策。' },
+        meta: { title: '预警提醒', subtitle: '水分、环境、生育期、设备与数据质量五类智能提醒，可追溯规则与读数。' },
       },
       {
         path: 'system-docs',

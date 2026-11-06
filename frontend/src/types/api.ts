@@ -266,27 +266,6 @@ export interface MetricCompareResponse {
   scale_hint?: NumberRange | null;
 }
 
-export interface WarningItem {
-  warning_id: string;
-  scenario_id: string;
-  warning_type: QualityFlag;
-  severity: 'info' | 'warning' | 'error' | string;
-  plot_id: string;
-  plot_code: string;
-  plot_name?: string | null;
-  region?: string | null;
-  metric_code: string;
-  metric_name: string;
-  observed_at: string;
-  value: number | string | null;
-  message: string;
-}
-
-export interface WarningsResponse {
-  items: WarningItem[];
-  total: number;
-  filters: AnalysisFilters;
-}
 
 // ---------- v2 新增接口（WP3） ----------
 

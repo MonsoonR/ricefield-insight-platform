@@ -37,9 +37,15 @@
 backend\.venv\Scripts\python.exe -m pytest backend\tests -q --basetemp=backend\.pytest_tmp_release
 npm --prefix frontend run test:overview
 npm --prefix frontend run test:page-linkage
-npm --prefix frontend run test:twin-analysis
 npm --prefix frontend run test:map
 npm --prefix frontend run test:map-page
+npm --prefix frontend run test:color-ramp
+npm --prefix frontend run test:map-overlays
+npm --prefix frontend run test:playback
+npm --prefix frontend run test:overview-charts
+npm --prefix frontend run test:plot-profile-charts
+npm --prefix frontend run test:compare-view
+npm --prefix frontend run test:reminder-view
 npm --prefix frontend run build
 ```
 

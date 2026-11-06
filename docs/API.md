@@ -37,7 +37,7 @@
 | `GET /api/reminders/{reminder_id}` | 提醒详情 + 证据读数 |
 | `GET /api/analysis/metric-compare?metric_code&observed_at&region` | 当日地块排行 + 坐标轴建议 |
 | `GET /api/analysis/trend-compare?metric_code&start_date&end_date&plot_ids&granularity` | 多地块趋势对比 |
-| `GET /api/analysis/warnings` | 数据质量问题（兼容旧页面；新页面用 `/reminders?category=data_quality`） |
+| `GET /api/analysis/warnings` | 数据质量问题。**前端已不再调用**（WP9 起预警提醒页改用 `/reminders`，数据质量用 `/reminders?category=data_quality`）；后端暂保留并有测试，WP16 清理时决定是否删除 |
 | `GET /api/analysis/correlation` | 占位接口 |
 
 ## 关键字段

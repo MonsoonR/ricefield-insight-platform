@@ -12,7 +12,6 @@ import type {
   RegionCode,
   ScenarioOverviewResponse,
   TwinScenario,
-  WarningsResponse,
 } from '@/types/api';
 
 export { getApiErrorMessage, http } from './http';
@@ -152,17 +151,6 @@ export async function fetchMetricCompare(filters: {
 } = {}) {
   const params = buildAnalysisParams(filters);
   const { data } = await http.get<MetricCompareResponse>('/analysis/metric-compare', { params });
-  return data;
-}
-
-export async function fetchWarnings(filters: {
-  region?: RegionCode;
-  metricCode?: string;
-  startDate?: string | null;
-  endDate?: string | null;
-} = {}) {
-  const params = buildAnalysisParams(filters);
-  const { data } = await http.get<WarningsResponse>('/analysis/warnings', { params });
   return data;
 }
 

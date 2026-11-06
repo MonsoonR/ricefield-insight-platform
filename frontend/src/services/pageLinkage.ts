@@ -86,7 +86,7 @@ export function getTwinNavigationItems(): TwinNavigationItem[] {
     { label: 'Cesium 地图孪生', path: '/map-twin' },
     { label: '地块画像', path: '/plot-detail' },
     { label: '指标对比', path: '/metric-compare' },
-    { label: '预警分析', path: '/warnings' },
+    { label: '预警提醒', path: '/warnings' },
     { label: '系统说明', path: '/system-docs' },
   ];
 }

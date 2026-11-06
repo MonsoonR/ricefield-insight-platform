@@ -1,896 +1,480 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+
+import { fetchCurrentScenario, fetchMetrics, getApiErrorMessage } from '@/api';
+import { fetchDevices, fetchReminderRules } from '@/api/twin';
+import { ErrorState, PageContainer } from '@/components/base';
+import { usePlaybackStore } from '@/stores/playback';
+import type { Device, Metric, ReminderRule, TwinScenario } from '@/types/api';
+import { reminderCategoryLabel, reminderMeta } from '@/utils/status';
+
+const playback = usePlaybackStore();
+const scenario = ref<TwinScenario>();
+const metrics = ref<Metric[]>([]);
+const rules = ref<ReminderRule[]>([]);
+const devices = ref<Device[]>([]);
+const error = ref('');
+
+const layers = [
+  { name: '感知层', now: 'Mock 生成器模拟 8 个田间节点（水位、水温、土温、土壤含水率）+ 1 个气象站（气温、湿度、降水）', next: '团队自有传感器节点' },
+  { name: '通信层', now: '进程内生成，无网络传输', next: 'MQTT 或 HTTP 上报（待确认），断线缓存补传' },
+  { name: '数据层', now: '观测长表（小时）+ 日聚合，启动时生成并缓存', next: 'PostgreSQL + PostGIS 正式库' },
+  { name: '孪生层', now: '日聚合、有效积温生育期估计、14 条规则智能提醒、质量检测', next: '同左，接入真实读数' },
+  { name: '应用层', now: '驾驶舱、地图孪生、地块画像、指标对比、预警提醒、系统说明', next: '同左，可增设备管理页' },
+];
+
+const twins = [
+  { name: '几何孪生', content: '田块边界、试验分区、设备点位', where: '地图（贴合田埂的 8 个地块、设备点）' },
+  { name: '状态孪生', content: '水位、水温、土温、气温、湿度、降水、长势', where: '色阶地图、地块详情、趋势与对比' },
+  { name: '过程孪生', content: '有效积温（基准 10 °C）推算生育期', where: '时间轴色带、画像生育进度图' },
+  { name: '管理孪生', content: '智能提醒、阈值预警、历史回放', where: '预警提醒页、时间轴回放、地图高亮' },
+];
+
+const stages = [
+  { code: 'A', name: 'Mock 数据', desc: '后端程序生成整季数据，地块性格可复现；全部标注模拟。', current: true },
+  { code: 'B', name: '真实传感器', desc: '团队硬件上报进入同一套长表结构，Mock 与真实可切换。', current: false },
+  { code: 'C', name: '图像 / 无人机（可选）', desc: '图像辅助确认生育期、计算长势，作为加分或论文拓展。', current: false },
+];
+
+const boundaries = [
+  '不接入外部客户真实数据，不提供 Excel / GeoJSON / PDF / 图片导入中心',
+  '只做智能提醒，不做自动控制执行（不自动开闸、不自动灌溉）',
+  '不输出施肥量、用药等农艺处方，不做确定性病害诊断',
+  '提醒阈值与农时为演示默认值，用于真实田块前需与导师或当地农技规范核对',
+];
+
+const docs = [
+  ['docs/PROJECT_PLAN.md', '项目定位、孪生分层、数据阶段与范围'],
+  ['docs/REALIGNMENT_2026-11.md', '2026-11 纠偏记录与已确认决定'],
+  ['docs/ARCHITECTURE.md', '五层架构与前后端边界'],
+  ['docs/DATA_MODEL.md', '场景、地块、设备、观测、生育期、农事、提醒模型'],
+  ['docs/METRIC_DICTIONARY.md', '指标字典'],
+  ['docs/IMPORT_GUIDE.md', 'Mock 数据生成规则与提醒规则'],
+  ['docs/API.md', '接口契约'],
+  ['docs/DESIGN_SYSTEM.md', '界面与交互规范'],
+  ['docs/USER_MANUAL.md', '页面使用说明'],
+  ['docs/DEMO_SCRIPT.md', '答辩演示脚本'],
+];
+
+const PRIORITY_LABEL: Record<string, string> = { core: '核心', auxiliary: '辅助', derived: '派生', secondary: '化验' };
+const sortedMetrics = computed(() => {
+  const order = ['core', 'auxiliary', 'derived', 'secondary'];
+  return [...metrics.value].sort((a, b) => order.indexOf(a.priority ?? '') - order.indexOf(b.priority ?? ''));
+});
+const onlineCount = computed(() => devices.value.filter((device) => device.status === 'online').length);
+const metricNames = computed(() => new Map(metrics.value.map((metric) => [metric.metric_code, metric.metric_name])));
+const metricList = (codes: string[]) => codes.map((code) => metricNames.value.get(code) ?? code).join('、');
+
+onMounted(async () => {
+  try {
+    const [scenarioData, metricData, ruleData, deviceData] = await Promise.all([
+      fetchCurrentScenario(),
+      fetchMetrics(),
+      fetchReminderRules(),
+      fetchDevices(playback.currentDate || undefined),
+    ]);
+    scenario.value = scenarioData;
+    metrics.value = metricData.items;
+    rules.value = ruleData.items;
+    devices.value = deviceData.items;
+  } catch (currentError) {
+    error.value = getApiErrorMessage(currentError, '系统说明数据加载失败。');
+  }
+});
+</script>
+
 <template>
-  <PageContainer
-    title="系统说明"
-    description="了解平台定位、数据来源、功能边界与未来规划。"
-  >
+  <PageContainer>
     <ErrorState v-if="error" :message="error" compact />
 
-    <div class="docs-top-grid">
-      <section class="panel platform-card">
-        <div class="platform-card__content">
-          <h2>稻田智研平台</h2>
-          <strong>稻田数字孪生演示平台</strong>
-          <p>
-            本平台面向科研展示、项目汇报与教学演示，围绕稻田数字孪生场景，
-            整合地块空间可视化、指标分析与预警诊断能力，辅助科研和管理决策。
-          </p>
-        </div>
-      </section>
-
-      <section class="panel data-card">
-        <header class="section-heading">
-          <div>
-            <h2 class="section-title">当前数据说明</h2>
-            <p class="section-subtitle">当前页面按后端标准化 API 汇总演示场景数据。</p>
-          </div>
-          <Badge variant="outline" class="data-mode-tag">{{ currentData.dataMode }}</Badge>
-        </header>
-        <dl class="data-facts">
-          <div v-for="item in dataFacts" :key="item.label">
-            <dt>
-              <component :is="item.icon" />
-              {{ item.label }}
-            </dt>
-            <dd>{{ item.value }}</dd>
-          </div>
-        </dl>
-        <p class="data-note">当前数据由程序生成，不是真实采集数据，不包含真实客户数据或可识别来源材料。</p>
-      </section>
-    </div>
-
-    <section class="position-grid">
-      <article v-for="item in platformPositions" :key="item.title" class="panel info-card">
-        <span class="info-card__icon" :class="`info-card__icon--${item.tone}`">
-          <component :is="item.icon" />
-        </span>
-        <div>
-          <h3>{{ item.title }}</h3>
-          <p>{{ item.description }}</p>
-        </div>
-      </article>
+    <section class="docs-intro panel">
+      <div>
+        <h2>稻田智研平台 · 面向稻田水分管理与生育期识别的低成本数字孪生</h2>
+        <p>
+          主线：稻田环境感知 → 田块空间映射 → 状态趋势分析 → 生育期与水分智能提醒 → 可视化演示（含历史回放）。
+          大学生创新训练项目兼本科毕业设计。
+        </p>
+      </div>
+      <dl class="docs-intro__facts">
+        <div><dt>数据模式</dt><dd><span class="docs-badge">{{ scenario?.data_mode === 'mock' ? 'Mock 模拟数据' : scenario?.data_mode ?? '--' }}</span></dd></div>
+        <div><dt>作物</dt><dd>{{ scenario?.crop ?? '--' }}</dd></div>
+        <div><dt>季节</dt><dd>{{ scenario?.date_range.start_date ?? '--' }} 至 {{ scenario?.date_range.end_date ?? '--' }}</dd></div>
+        <div><dt>规模</dt><dd>{{ scenario?.plot_count ?? '--' }} 个地块 · {{ devices.length }} 台设备 · {{ scenario?.metric_count ?? '--' }} 个指标</dd></div>
+      </dl>
     </section>
 
-    <section class="panel flow-panel">
-      <header class="section-heading">
-        <div>
-          <h2 class="section-title">数字孪生构建流程</h2>
-          <p class="section-subtitle">本项目的数字孪生由地块对象、空间边界、指标时序和预警分析共同构成。</p>
+    <section class="docs-section panel">
+      <h3 class="section-title">五层架构</h3>
+      <div class="docs-layers">
+        <div class="docs-layers__head"><span>层级</span><span>阶段 A（当前）</span><span>阶段 B（接入真实传感器）</span></div>
+        <div v-for="(layer, index) in layers" :key="layer.name" class="docs-layer" :style="{ '--step': index }">
+          <strong>{{ layer.name }}</strong>
+          <span>{{ layer.now }}</span>
+          <span class="docs-layer__next">{{ layer.next }}</span>
         </div>
-      </header>
-      <div class="flow-steps">
-        <article v-for="(step, index) in flowSteps" :key="step.title" class="flow-step">
-          <span class="flow-step__number">{{ index + 1 }}</span>
-          <span class="flow-step__icon"><component :is="step.icon" /></span>
-          <h3>{{ step.title }}</h3>
-          <p>{{ step.description }}</p>
-        </article>
       </div>
     </section>
 
-    <div class="docs-section-grid">
-      <section class="panel list-panel">
-        <h2 class="section-title">当前系统功能</h2>
-        <ul class="feature-list">
-          <li v-for="item in systemFeatures" :key="item.title">
-            <span class="list-icon list-icon--green"><component :is="item.icon" /></span>
+    <div class="docs-grid">
+      <section class="docs-section panel">
+        <h3 class="section-title">四层孪生</h3>
+        <div class="docs-twins">
+          <article v-for="twin in twins" :key="twin.name">
+            <strong>{{ twin.name }}</strong>
+            <p>{{ twin.content }}</p>
+            <small>界面：{{ twin.where }}</small>
+          </article>
+        </div>
+      </section>
+
+      <section class="docs-section panel">
+        <h3 class="section-title">数据阶段</h3>
+        <ol class="docs-stages">
+          <li v-for="stage in stages" :key="stage.code" :class="{ 'is-current': stage.current }">
+            <span class="docs-stages__code">{{ stage.code }}</span>
             <div>
-              <strong>{{ item.title }}</strong>
-              <p>{{ item.description }}</p>
+              <strong>{{ stage.name }}<em v-if="stage.current">当前</em></strong>
+              <p>{{ stage.desc }}</p>
             </div>
           </li>
-        </ul>
-      </section>
-
-      <section class="panel list-panel">
-        <h2 class="section-title">数据来源与生成方式</h2>
-        <ul class="feature-list">
-          <li v-for="item in dataSources" :key="item.title">
-            <span class="list-icon list-icon--blue"><component :is="item.icon" /></span>
-            <div>
-              <strong>{{ item.title }}</strong>
-              <p>{{ item.description }}</p>
-            </div>
-          </li>
-        </ul>
-        <p class="panel-note">当前阶段前端只消费标准化 API，不解析原始文件。</p>
-      </section>
-
-      <section class="panel list-panel boundary-panel">
-        <h2 class="section-title">当前系统边界</h2>
-        <ul class="boundary-list">
-          <li v-for="item in systemBoundaries" :key="item">
-            <CloseCircleOutlined />
-            <span>{{ item }}</span>
-          </li>
-        </ul>
-      </section>
-
-      <section class="panel list-panel evolution-panel">
-        <h2 class="section-title">未来演进方向</h2>
-        <ul class="evolution-list">
-          <li v-for="item in evolutionItems" :key="item">
-            <CheckCircleOutlined />
-            <span>{{ item }}</span>
-          </li>
+        </ol>
+        <h4>边界</h4>
+        <ul class="docs-boundaries">
+          <li v-for="item in boundaries" :key="item">{{ item }}</li>
         </ul>
       </section>
     </div>
 
-    <section class="panel docs-index-panel">
-      <header class="section-heading">
-        <div>
-          <h2 class="section-title">文档索引</h2>
-          <p class="section-subtitle">这些入口用于定位仓库内开发文档；当前前端不伪装成本地 Markdown 在线阅读。</p>
-        </div>
-      </header>
-      <div class="doc-grid">
-        <article v-for="doc in docs" :key="doc.key" class="doc-card">
-          <span class="doc-card__icon" :class="`doc-card__icon--${doc.tone}`">
-            <component :is="doc.icon" />
-          </span>
-          <div class="doc-card__body">
-            <h3>{{ doc.key }}</h3>
-            <strong>{{ doc.title }}</strong>
-            <p>{{ doc.description }}</p>
-            <Button variant="link" class="doc-card__action" @click="showDoc(doc)">
-              查看文档入口
-              <ArrowRightOutlined />
-            </Button>
-          </div>
-        </article>
+    <section class="docs-section panel">
+      <h3 class="section-title">智能提醒规则（{{ rules.length }} 条）</h3>
+      <div class="docs-table">
+        <table>
+          <thead><tr><th>编码</th><th>类别</th><th>名称</th><th>触发条件</th><th>默认级别</th><th>依据</th></tr></thead>
+          <tbody>
+            <tr v-for="rule in rules" :key="rule.rule_code">
+              <td><strong>{{ rule.rule_code }}</strong></td>
+              <td>{{ reminderCategoryLabel[rule.category] }}</td>
+              <td>{{ rule.name }}</td>
+              <td>{{ rule.condition }}</td>
+              <td><span :style="{ color: reminderMeta(rule.default_level).color }">{{ reminderMeta(rule.default_level).label }}</span></td>
+              <td class="docs-table__muted">{{ rule.reference }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <footer class="docs-footer">
-      <span>稻田智研平台 © 2025</span>
-      <span>版本 {{ appVersion }}</span>
-      <span>用于科研展示与教学演示</span>
-    </footer>
+    <div class="docs-grid">
+      <section class="docs-section panel">
+        <h3 class="section-title">指标字典（{{ metrics.length }} 个）</h3>
+        <div class="docs-table">
+          <table>
+            <thead><tr><th>指标</th><th>层级</th><th>单位</th><th>频率</th><th>来源</th></tr></thead>
+            <tbody>
+              <tr v-for="metric in sortedMetrics" :key="metric.metric_code">
+                <td>{{ metric.metric_name }} <small class="docs-table__muted">{{ metric.metric_code }}</small></td>
+                <td>{{ PRIORITY_LABEL[metric.priority ?? ''] ?? '--' }}</td>
+                <td>{{ metric.unit }}</td>
+                <td>{{ metric.frequency }}</td>
+                <td class="docs-table__muted">{{ metric.source_type }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-    <Sheet v-model:open="docDrawerOpen">
-      <SheetContent side="right" class="w-full overflow-y-auto sm:max-w-[520px]">
-        <SheetHeader>
-          <SheetTitle>文档入口</SheetTitle>
-          <SheetDescription>查看仓库内文档路径和用途说明。</SheetDescription>
-        </SheetHeader>
-        <template v-if="selectedDoc">
-          <dl class="doc-detail">
-            <div>
-              <dt>文档名称</dt>
-              <dd>{{ selectedDoc.key }}：{{ selectedDoc.title }}</dd>
-            </div>
-            <div>
-              <dt>仓库路径</dt>
-              <dd><code>{{ selectedDoc.path }}</code></dd>
-            </div>
-            <div>
-              <dt>用途</dt>
-              <dd>{{ selectedDoc.description }}</dd>
-            </div>
-          </dl>
-          <div class="placeholder-banner">
-            当前系统仅提供文档索引和仓库路径提示；如需在线阅读，需要后续配置静态文档发布或后端文档读取接口。
-          </div>
-        </template>
-      </SheetContent>
-    </Sheet>
+      <section class="docs-section panel">
+        <h3 class="section-title">设备清单（{{ onlineCount }}/{{ devices.length }} 在线{{ playback.currentDate ? ` · ${playback.currentDate}` : '' }}）</h3>
+        <div class="docs-table">
+          <table>
+            <thead><tr><th>设备</th><th>类型</th><th>测量项</th><th>状态</th><th>电量</th></tr></thead>
+            <tbody>
+              <tr v-for="device in devices" :key="device.device_id">
+                <td><strong>{{ device.device_code }}</strong></td>
+                <td class="nowrap">{{ device.device_type === 'weather_station' ? '气象站' : '田间节点' }}</td>
+                <td class="docs-table__muted">{{ metricList(device.metric_codes) }}</td>
+                <td class="nowrap" :class="device.status === 'online' ? 'is-online' : 'is-offline'">{{ device.status === 'online' ? '在线' : '离线' }}</td>
+                <td class="nowrap">{{ device.battery_pct != null ? `${device.battery_pct}%` : '--' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>文档索引</h4>
+        <ul class="docs-index">
+          <li v-for="[path, desc] in docs" :key="path"><code>{{ path }}</code><span>{{ desc }}</span></li>
+        </ul>
+      </section>
+    </div>
   </PageContainer>
 </template>
 
-<script setup lang="ts">
-import {
-  ArrowRight as ArrowRightOutlined,
-  Blocks as AppstoreOutlined,
-  BookOpen as BookOutlined,
-  BookOpenText as ReadOutlined,
-  CalendarDays as CalendarOutlined,
-  ChartColumn as BarChartOutlined,
-  ChartLine as LineChartOutlined,
-  CircleCheck as CheckCircleOutlined,
-  CircleX as CloseCircleOutlined,
-  Code as CodeOutlined,
-  Compass as CompassOutlined,
-  Database as DatabaseOutlined,
-  FileText as FileTextOutlined,
-  Flag as FlagOutlined,
-  FlaskConical as ExperimentOutlined,
-  MapPin as EnvironmentOutlined,
-  Network as ApiOutlined,
-  Presentation as FundProjectionScreenOutlined,
-  Projector as ProjectOutlined,
-  Rocket as DeploymentUnitOutlined,
-  Route as GatewayOutlined,
-  Settings as SettingOutlined,
-  ShieldCheck as SafetyCertificateOutlined,
-  SlidersHorizontal as SlidersOutlined,
-  Sprout as GoldOutlined,
-  TriangleAlert as AlertOutlined,
-  Waypoints as NodeIndexOutlined,
-  Wrench as ToolOutlined,
-} from 'lucide-vue-next';
-import type { Component } from 'vue';
-import { computed, onMounted, ref } from 'vue';
-
-import {
-  fetchCurrentScenario,
-  fetchDates,
-  fetchMetrics,
-  fetchPlots,
-  fetchScenarioOverview,
-  fetchWarnings,
-} from '@/api';
-import { ErrorState, PageContainer } from '@/components/base';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
-import { getOverviewApiErrorMessage } from '@/services/overview';
-
-interface DataSummary {
-  dataMode: string;
-  scenarioId: string;
-  plotCount: number | string;
-  metricCount: number | string;
-  dateRange: string;
-  warningCount: number | string;
-}
-
-interface IconItem {
-  title: string;
-  description: string;
-  icon: Component;
-  tone?: 'green' | 'blue' | 'purple' | 'orange' | 'red' | 'cyan';
-}
-
-interface DocItem {
-  key: string;
-  title: string;
-  path: string;
-  description: string;
-  icon: Component;
-  tone: 'green' | 'blue' | 'purple' | 'orange' | 'red' | 'cyan';
-}
-
-const appVersion = '0.1.0';
-const fallbackScenarioId = 'demo-ricefield-2025';
-const loading = ref(false);
-const error = ref('');
-const docDrawerOpen = ref(false);
-const selectedDoc = ref<DocItem>();
-
-const currentData = ref<DataSummary>({
-  dataMode: '模拟数据',
-  scenarioId: fallbackScenarioId,
-  plotCount: 8,
-  metricCount: 11,
-  dateRange: '2025-04-03 ~ 2025-05-17',
-  warningCount: '读取中',
-});
-
-const dataFacts = computed(() => [
-  { label: '场景 ID', value: currentData.value.scenarioId, icon: DatabaseOutlined },
-  { label: '地块数量', value: formatCount(currentData.value.plotCount, '个'), icon: EnvironmentOutlined },
-  { label: '指标数量', value: formatCount(currentData.value.metricCount, '个'), icon: ExperimentOutlined },
-  { label: '时间范围', value: currentData.value.dateRange, icon: CalendarOutlined },
-  { label: '预警数量', value: formatCount(currentData.value.warningCount, '条'), icon: AlertOutlined },
-]);
-
-const platformPositions: IconItem[] = [
-  {
-    title: '科研展示',
-    description: '可视化呈现稻田生长、土壤与环境指标变化。',
-    icon: FundProjectionScreenOutlined,
-    tone: 'green',
-  },
-  {
-    title: '项目汇报',
-    description: '支撑项目汇报、成果展示与能力演示。',
-    icon: ProjectOutlined,
-    tone: 'blue',
-  },
-  {
-    title: '教学演示',
-    description: '服务教学场景，帮助理解数字孪生理念。',
-    icon: ReadOutlined,
-    tone: 'cyan',
-  },
-];
-
-const flowSteps: IconItem[] = [
-  { title: '稻田地块实体', description: '以可识别的地块作为管理单元。', icon: GoldOutlined },
-  { title: '程序生成边界', description: '生成示例地块空间边界与区域划分。', icon: NodeIndexOutlined },
-  { title: '构建数字对象', description: '形成场景、地块、边界和时间对象。', icon: AppstoreOutlined },
-  { title: '绑定多源指标', description: '用指标字典组织作物、土壤和环境时序。', icon: BarChartOutlined },
-  { title: '可视化与分析', description: '通过地图、图表和表格解释状态变化。', icon: LineChartOutlined },
-  { title: '预警与辅助决策', description: '识别异常风险，提供谨慎的核验参考。', icon: SafetyCertificateOutlined },
-];
-
-const systemFeatures: IconItem[] = [
-  { title: '场景驾驶舱', description: '汇总场景概况、关键指标、区域状态与重点关注地块。', icon: CompassOutlined },
-  { title: 'Cesium 地图孪生', description: '展示地块空间边界、指标着色、点击详情和图层联动。', icon: EnvironmentOutlined },
-  { title: '地块画像', description: '查看单个地块的基础信息、指标快照、趋势和预警建议。', icon: GatewayOutlined },
-  { title: '指标对比', description: '对比不同地块的指标差异、区域均值和状态分布。', icon: BarChartOutlined },
-  { title: '预警分析', description: '汇总质量异常与农情风险，定位受影响地块和指标。', icon: AlertOutlined },
-  { title: '系统说明', description: '说明平台定位、数据来源、功能边界、演进方向和文档索引。', icon: BookOutlined },
-];
-
-const dataSources: IconItem[] = [
-  { title: '模拟数据生成', description: '由后端程序生成演示用地块、指标和时序观测。', icon: DatabaseOutlined },
-  { title: '程序生成地块边界', description: '用程序生成 8 个示例地块边界，用于空间可视化验证。', icon: NodeIndexOutlined },
-  { title: '指标字典定义', description: '11 个指标先进入指标字典，再进入页面分析。', icon: SlidersOutlined },
-  { title: '质量与预警注入', description: '模拟缺失、异常和错误状态，验证质量展示与预警链路。', icon: AlertOutlined },
-  { title: '未来可接入真实数据', description: '在合规数据治理、标准化 API 和正式数据层准备完成后接入。', icon: DeploymentUnitOutlined },
-];
-
-const systemBoundaries = [
-  '不做 Excel 导入',
-  '不做 GeoJSON、PDF、图片等文件导入',
-  '不做数据导入中心与导入报告',
-  '不保存真实客户数据或可识别来源数据',
-  '不做复杂三维资产与高级空间分析',
-  '不做 AI 决策自动化处方推荐',
-];
-
-const evolutionItems = [
-  '接入 PostgreSQL + PostGIS 正式数据层',
-  '对接数据采集设备或传感器',
-  '扩展更多作物与更多指标',
-  '完善预警规则与风险评估模型',
-  '增强可视化分析与报表能力',
-  '支持多项目、多角色与权限管理',
-  '部署到生产环境 Docker + Nginx',
-];
-
-const docs: DocItem[] = [
-  { key: 'PROJECT_PLAN', title: '项目计划', path: 'docs/PROJECT_PLAN.md', description: '项目定位、阶段范围、技术路线和成功标准。', icon: ProjectOutlined, tone: 'green' },
-  { key: 'ARCHITECTURE', title: '系统架构', path: 'docs/ARCHITECTURE.md', description: '前后端架构、数据流和模块职责。', icon: DeploymentUnitOutlined, tone: 'blue' },
-  { key: 'DATA_MODEL', title: '数据模型', path: 'docs/DATA_MODEL.md', description: '核心数据实体、字段与关系。', icon: DatabaseOutlined, tone: 'green' },
-  { key: 'API', title: 'API 文档', path: 'docs/API.md', description: '接口说明、请求参数与响应结构。', icon: ApiOutlined, tone: 'purple' },
-  { key: 'DESIGN_SYSTEM', title: '设计系统', path: 'docs/DESIGN_SYSTEM.md', description: '视觉规范、组件规范和页面布局约束。', icon: SlidersOutlined, tone: 'orange' },
-  { key: 'FRONTEND_GUIDE', title: '前端指南', path: 'docs/FRONTEND_GUIDE.md', description: '前端架构、组件分工和页面开发规则。', icon: CodeOutlined, tone: 'cyan' },
-  { key: 'BACKEND_GUIDE', title: '后端指南', path: 'docs/BACKEND_GUIDE.md', description: '后端结构、服务层约定和测试方式。', icon: ToolOutlined, tone: 'blue' },
-  { key: 'USER_MANUAL', title: '用户手册', path: 'docs/USER_MANUAL.md', description: '各页面功能与用户操作说明。', icon: ReadOutlined, tone: 'green' },
-  { key: 'DEPLOYMENT', title: '部署说明', path: 'docs/DEPLOYMENT.md', description: '环境要求、部署步骤与运维说明。', icon: DeploymentUnitOutlined, tone: 'red' },
-  { key: 'IMPORT_GUIDE', title: '模拟数据指南', path: 'docs/IMPORT_GUIDE.md', description: '模拟场景、地块边界和观测数据生成说明。', icon: FileTextOutlined, tone: 'purple' },
-  { key: 'METRIC_DICTIONARY', title: '指标字典', path: 'docs/METRIC_DICTIONARY.md', description: '指标定义、单位、范围和使用口径。', icon: SettingOutlined, tone: 'green' },
-  { key: 'CHANGELOG', title: '变更记录', path: 'docs/CHANGELOG.md', description: '版本更新、文档同步和验证记录。', icon: FlagOutlined, tone: 'cyan' },
-];
-
-onMounted(loadSystemData);
-
-async function loadSystemData() {
-  loading.value = true;
-  error.value = '';
-
-  try {
-    const overview = await fetchScenarioOverview(fallbackScenarioId);
-    const [scenarioResult, metricsResult, plotsResult, datesResult, warningsResult] = await Promise.allSettled([
-      fetchCurrentScenario(),
-      fetchMetrics(),
-      fetchPlots(),
-      fetchDates(),
-      fetchWarnings(),
-    ]);
-
-    const scenario = scenarioResult.status === 'fulfilled' ? scenarioResult.value : overview.scenario;
-    const metricTotal = metricsResult.status === 'fulfilled' ? metricsResult.value.total : scenario.metric_count;
-    const plotTotal = plotsResult.status === 'fulfilled' ? plotsResult.value.total : scenario.plot_count;
-    const dates = datesResult.status === 'fulfilled' ? datesResult.value.items : [];
-    const warningTotal = warningsResult.status === 'fulfilled' ? warningsResult.value.total : findStatValue(overview, '预警数量');
-    const startDate = dates.length ? dates[0] : scenario.date_range.start_date;
-    const endDate = dates.length ? dates[dates.length - 1] : scenario.date_range.end_date;
-
-    currentData.value = {
-      dataMode: formatDataMode(scenario.data_mode),
-      scenarioId: scenario.scenario_id,
-      plotCount: plotTotal,
-      metricCount: metricTotal,
-      dateRange: startDate && endDate ? `${startDate} ~ ${endDate}` : '暂无观测日期',
-      warningCount: warningTotal,
-    };
-  } catch (loadError) {
-    error.value = getOverviewApiErrorMessage(loadError, '系统说明页数据读取失败，已显示默认演示信息。');
-  } finally {
-    loading.value = false;
-  }
-}
-
-function formatDataMode(mode: string) {
-  if (mode === 'demo' || mode === 'mock' || mode === 'simulated') {
-    return '模拟数据';
-  }
-  return mode || '模拟数据';
-}
-
-function findStatValue(overview: Awaited<ReturnType<typeof fetchScenarioOverview>>, label: string) {
-  return overview.stat_cards.find((item) => item.label === label)?.value ?? '暂无';
-}
-
-function formatCount(value: number | string, unit: string) {
-  if (typeof value === 'number') {
-    return `${value} ${unit}`;
-  }
-  if (/^\d+$/.test(value)) {
-    return `${value} ${unit}`;
-  }
-  return value;
-}
-
-function showDoc(doc: DocItem) {
-  selectedDoc.value = doc;
-  docDrawerOpen.value = true;
-}
-</script>
-
 <style scoped>
-.docs-top-grid {
+.docs-intro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px;
-  gap: 16px;
-}
-
-.platform-card {
-  position: relative;
-  display: grid;
-  min-height: 250px;
-  overflow: hidden;
-  padding: 32px 36px;
-  background: var(--rf-surface);
-}
-
-.platform-card__content {
-  position: relative;
-  z-index: 1;
-  max-width: 760px;
-  padding-left: 0;
-}
-
-.platform-card h2 {
-  margin: 0 0 10px;
-  color: var(--rf-text);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.platform-card strong {
-  display: block;
-  color: var(--rf-primary);
-  font-size: 20px;
-  line-height: 1.35;
-}
-
-.platform-card p {
-  margin: 26px 0 0;
-  color: var(--rf-text-muted);
-  font-size: 14px;
-  line-height: 1.85;
-}
-
-.data-card,
-.flow-panel,
-.list-panel,
-.docs-index-panel {
-  padding: 20px;
-}
-
-.section-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.data-mode-tag {
-  margin: 0;
-  color: var(--rf-primary);
-  background: var(--rf-primary-soft);
-  font-weight: 700;
-}
-
-.data-facts {
-  display: grid;
-  gap: 10px;
-  margin: 18px 0 0;
-}
-
-.data-facts div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid var(--rf-border-soft);
-  padding-bottom: 9px;
-}
-
-.data-facts dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--rf-text-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.data-facts dd {
-  margin: 0;
-  color: var(--rf-text);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-}
-
-.data-note,
-.panel-note {
-  margin: 16px 0 0;
-  border-radius: var(--rf-radius);
-  background: var(--rf-surface-soft);
-  color: var(--rf-text-muted);
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.position-grid,
-.docs-section-grid,
-.doc-grid {
-  display: grid;
-  gap: 16px;
-}
-
-.position-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.info-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+  gap: 24px;
+  margin-top: 16px;
   padding: 18px 20px;
 }
 
-.info-card__icon,
-.list-icon,
-.doc-card__icon,
-.flow-step__icon {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-}
-
-.info-card__icon {
-  width: 42px;
-  height: 42px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, white);
+.docs-intro h2 {
+  margin: 0;
+  color: var(--rf-primary-dark);
   font-size: 18px;
 }
 
-.info-card__icon--green,
-.doc-card__icon--green {
-  --tone: var(--rf-primary);
-}
-
-.info-card__icon--blue,
-.doc-card__icon--blue {
-  --tone: var(--rf-info);
-}
-
-.info-card__icon--cyan,
-.doc-card__icon--cyan {
-  --tone: var(--rf-accent-cyan);
-}
-
-.doc-card__icon--purple {
-  --tone: var(--rf-purple);
-}
-
-.doc-card__icon--orange {
-  --tone: var(--rf-status-warning);
-}
-
-.doc-card__icon--red {
-  --tone: var(--rf-status-critical);
-}
-
-.info-card h3,
-.flow-step h3,
-.doc-card h3 {
-  margin: 0;
-  color: var(--rf-text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.info-card p,
-.flow-step p,
-.doc-card p,
-.feature-list p {
-  margin: 6px 0 0;
+.docs-intro p {
+  margin: 8px 0 0;
   color: var(--rf-text-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.docs-intro__facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
   font-size: 13px;
-  line-height: 1.65;
 }
 
-.flow-steps {
+.docs-intro__facts div {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 18px;
+  grid-template-columns: 64px 1fr;
 }
 
-.flow-step {
-  position: relative;
-  min-height: 164px;
-  border: 1px solid var(--rf-border);
-  border-radius: 10px;
-  background: var(--rf-surface);
-  padding: 18px 14px 16px;
+.docs-intro__facts dt {
+  color: var(--rf-text-muted);
 }
 
-.flow-step::after {
-  content: "";
-  position: absolute;
-  top: 78px;
-  right: -12px;
-  width: 22px;
-  height: 1px;
-  background: var(--rf-primary);
+.docs-intro__facts dd {
+  margin: 0;
 }
 
-.flow-step:last-child::after {
-  content: none;
-}
-
-.flow-step__number {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  color: var(--rf-text-soft);
+.docs-badge {
+  padding: 1px 8px;
+  border: 1px solid var(--rf-rice-gold);
+  border-radius: var(--rf-radius-tag);
+  color: #7a5a12;
   font-size: 12px;
-  font-weight: 600;
 }
 
-.flow-step__icon {
-  width: 42px;
-  height: 42px;
-  margin-bottom: 14px;
-  color: var(--rf-primary);
-  background: var(--rf-primary-soft);
-  font-size: 19px;
-}
-
-.docs-section-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.feature-list,
-.boundary-list,
-.evolution-list {
+.docs-section {
   display: grid;
+  align-content: start;
   gap: 12px;
-  margin: 16px 0 0;
+  margin-top: 16px;
+  padding: 16px 18px;
+}
+
+.docs-section h4 {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.docs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.docs-layers {
+  display: grid;
+  gap: 6px;
+}
+
+.docs-layers__head,
+.docs-layer {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.docs-layers__head {
+  padding: 0 12px;
+  color: var(--rf-text-muted);
+  font-size: 12px;
+}
+
+.docs-layer {
+  padding: 10px 12px;
+  border-radius: var(--rf-radius);
+  background: color-mix(in srgb, var(--rf-primary) calc(6% + var(--step) * 3%), white);
+  font-size: 13px;
+}
+
+.docs-layer strong {
+  color: var(--rf-primary-dark);
+}
+
+.docs-layer__next {
+  color: var(--rf-text-muted);
+}
+
+.docs-twins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.docs-twins article {
+  padding: 10px 12px;
+  border: 1px solid var(--rf-border-soft);
+  border-radius: var(--rf-radius);
+}
+
+.docs-twins strong {
+  color: var(--rf-primary-dark);
+  font-size: 14px;
+}
+
+.docs-twins p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.docs-twins small {
+  color: var(--rf-text-muted);
+  font-size: 12px;
+}
+
+.docs-stages {
+  display: grid;
+  gap: 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.feature-list li {
-  display: flex;
+.docs-stages li {
+  display: grid;
+  grid-template-columns: 30px 1fr;
   gap: 10px;
-}
-
-.feature-list strong {
-  display: block;
-  color: var(--rf-text);
+  color: var(--rf-text-muted);
   font-size: 13px;
-  line-height: 1.4;
 }
 
-.list-icon {
-  width: 30px;
-  height: 30px;
-  margin-top: 1px;
-  font-size: 14px;
+.docs-stages li.is-current {
+  color: var(--rf-text);
 }
 
-.list-icon--green {
-  color: var(--rf-primary);
+.docs-stages__code {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--rf-bg-subtle);
+  font-weight: 700;
+}
+
+.docs-stages li.is-current .docs-stages__code {
+  background: var(--rf-primary);
+  color: #fff;
+}
+
+.docs-stages strong em {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: var(--rf-radius-tag);
   background: var(--rf-primary-soft);
-}
-
-.list-icon--blue {
-  color: var(--rf-info);
-  background: color-mix(in srgb, var(--rf-info) 10%, white);
-}
-
-.boundary-panel {
-  background: linear-gradient(135deg, var(--rf-status-critical-bg), var(--rf-surface) 48%);
-}
-
-.boundary-list li,
-.evolution-list li {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  color: var(--rf-text);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.boundary-list svg {
-  flex: 0 0 auto;
-  margin-top: 3px;
-  color: var(--rf-status-critical);
-}
-
-.evolution-list svg {
-  flex: 0 0 auto;
-  margin-top: 3px;
-  color: var(--rf-status-normal);
-}
-
-.evolution-panel {
-  background: linear-gradient(135deg, var(--rf-status-normal-bg), var(--rf-surface) 48%);
-}
-
-.doc-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 18px;
-}
-
-.doc-card {
-  display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
-  gap: 12px;
-  min-height: 134px;
-  border: 1px solid var(--rf-border);
-  border-radius: 10px;
-  background: var(--rf-surface);
-  padding: 14px;
-}
-
-.doc-card__icon {
-  width: 42px;
-  height: 42px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, white);
-  font-size: 18px;
-}
-
-.doc-card__body {
-  min-width: 0;
-}
-
-.doc-card h3 {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-
-.doc-card strong {
-  display: block;
-  margin-top: 4px;
-  color: var(--rf-text);
-  font-size: 13px;
-}
-
-.doc-card__action {
-  height: auto;
-  margin-top: 8px;
-  padding: 0;
   color: var(--rf-primary);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 11px;
+  font-style: normal;
 }
 
-.docs-footer {
-  display: flex;
-  justify-content: center;
-  gap: 18px;
-  color: var(--rf-text-soft);
-  font-size: 12px;
+.docs-stages p {
+  margin: 2px 0 0;
 }
 
-.doc-detail {
+.docs-boundaries {
   display: grid;
-  gap: 14px;
-  margin: 0 0 18px;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--rf-text-muted);
+  font-size: 13px;
 }
 
-.doc-detail div {
-  border: 1px solid var(--rf-border-soft);
-  border-radius: var(--rf-radius);
-  background: var(--rf-surface-soft);
-  padding: 12px;
+.docs-table {
+  overflow-x: auto;
 }
 
-.doc-detail dt {
+.docs-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.docs-table th,
+.docs-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--rf-border-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.docs-table th {
+  color: var(--rf-text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.docs-table .nowrap,
+.docs-table td:first-child {
+  white-space: nowrap;
+}
+
+.docs-table__muted {
   color: var(--rf-text-muted);
   font-size: 12px;
 }
 
-.doc-detail dd {
-  margin: 6px 0 0;
-  color: var(--rf-text);
-  font-weight: 600;
-  line-height: 1.5;
-  word-break: break-all;
+.is-online {
+  color: var(--rf-status-normal);
 }
 
-@media (max-width: 1320px) {
-  .docs-section-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .doc-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.is-offline {
+  color: var(--rf-status-empty);
 }
 
-@media (max-width: 1180px) {
-  .docs-top-grid,
-  .flow-steps {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .flow-step::after {
-    content: none;
-  }
+.docs-index {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
 }
 
-@media (max-width: 980px) {
-  .docs-top-grid,
-  .position-grid,
-  .docs-section-grid,
-  .flow-steps,
-  .doc-grid {
+.docs-index li {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 8px;
+}
+
+.docs-index code {
+  color: var(--rf-primary);
+}
+
+.docs-index span {
+  color: var(--rf-text-muted);
+}
+
+@media (max-width: 1100px) {
+  .docs-intro,
+  .docs-grid,
+  .docs-twins {
     grid-template-columns: 1fr;
   }
 
-  .platform-card__content {
-    padding-left: 0;
+  .docs-layers__head,
+  .docs-layer {
+    grid-template-columns: 1fr;
   }
 
-  .flow-step::after {
-    content: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .platform-card {
-    padding: 24px;
-  }
-
-  .platform-card h2 {
-    font-size: 24px;
-  }
-
-  .platform-card strong {
-    font-size: 18px;
-  }
-
-  .section-heading,
-  .data-facts div,
-  .docs-footer {
-    display: block;
-  }
-
-  .data-facts dd {
-    margin-top: 4px;
-    text-align: left;
-  }
-
-  .docs-footer span {
-    display: block;
-    text-align: center;
+  .docs-index li {
+    grid-template-columns: 1fr;
   }
 }
 </style>

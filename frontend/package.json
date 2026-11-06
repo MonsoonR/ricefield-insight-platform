@@ -13,9 +13,10 @@
     "test:playback": "node --experimental-strip-types src/services/__tests__/playback.test.mjs",
     "test:overview-charts": "node --experimental-strip-types src/services/__tests__/overviewCharts.test.mjs",
     "test:plot-profile-charts": "node --experimental-strip-types src/services/__tests__/plotProfileCharts.test.mjs",
+    "test:compare-view": "node --experimental-strip-types src/services/__tests__/compareView.test.mjs",
+    "test:reminder-view": "node --experimental-strip-types src/services/__tests__/reminderView.test.mjs",
     "test:map-page": "node --experimental-strip-types src/services/__tests__/mapPage.test.mjs",
     "test:overview": "node --experimental-strip-types src/services/__tests__/overview.test.mjs",
-    "test:twin-analysis": "node --experimental-strip-types src/services/__tests__/twinAnalysis.test.mjs",
     "test:page-linkage": "node --experimental-strip-types src/services/__tests__/pageLinkage.test.mjs"
   },
   "dependencies": {

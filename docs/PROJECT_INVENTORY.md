@@ -5,10 +5,10 @@
 ## 当前结论
 
 - 2026-11-06 项目纠偏：定位改为"面向稻田水分管理与生育期识别的数字孪生平台"（大创兼毕设），先 Mock 后接真实传感器，只做智能提醒不做控制。见 `docs/REALIGNMENT_2026-11.md`。
-- **后端 WP1 – WP3 与前端 WP4 – WP8 已完成：驾驶舱、地图孪生、地块画像已是新版。** 指标对比、预警分析、系统说明仍是旧版，接下来做 WP9 – WP11。
+- **后端 WP1 – WP3 与前端 WP4 – WP10 已完成：六页都已按新定位重写。** 接下来是 WP11 报告导出和 WP12 全站验收与文档回写。
 - 前端技术栈（Vue 3 + Tailwind CSS + shadcn-vue / Reka UI + ECharts + Cesium）已就绪，不需要再迁移框架。
 - 2026-11-05 已确认 Claude 内置浏览器可以访问本地开发服务，此前"浏览器被管理员策略拦截、无法视觉验收"的限制已解除。
-- 核对时分支为 `main`，相对 `origin/main` 领先 3 个提交（未推送）。未来任务仍应现场查看 Git 状态。
+- 核对时分支为 `main`，相对 `origin/main` 领先若干提交（未推送）。未来任务仍应现场查看 Git 状态。
 
 ## 文件导航
 
@@ -20,10 +20,10 @@
 | `frontend/src/components/ui/` | shadcn-vue / Reka UI 原子组件 | 保留 |
 | `frontend/src/components/workbench/` | 命令栏、地图容器、对象详情、数值与状态 | 地图页仍在使用，不整目录删除 |
 | `frontend/src/components/map/` | 地块趋势组件 | 检查引用后维护 |
-| `frontend/src/pages/` | 六页业务组件 | 按 WP6 – WP10 重写 |
-| `frontend/src/api/`、`types/` | Axios 请求与类型 | WP3 同步新接口类型 |
-| `frontend/src/services/`、`composables/` | 纯函数、联动、地图状态 | 新增色阶、回放、时间轴等逻辑放这里并测试 |
-| `frontend/src/stores/` | 尚无 | WP6 新增回放 store |
+| `frontend/src/pages/` | 六页业务组件 | WP6 – WP10 已重写 |
+| `frontend/src/api/`、`types/` | Axios 请求与类型；`api/twin.ts` 为 v2 新接口 | 已同步；旧 `fetchWarnings` 已删除 |
+| `frontend/src/services/`、`composables/` | 纯函数、联动、地图状态；色阶、回放、驾驶舱图表、画像图表、对比、提醒视图 | 页面逻辑放这里并测试；services 之间不互相 import |
+| `frontend/src/stores/` | `playback.ts` 回放 store（日期、播放、倍速、选中地块） | 各页共享 |
 | `frontend/src/styles/global.css`、`tailwind.config.js` | 颜色、间距、字号、控件 token | WP4 改为设计系统 v2 参数 |
 | `backend/app/api/` | HTTP 路由 | WP3 扩展 |
 | `backend/app/services/mock/` | Mock v2 生成器（WP1） | 参数改 `config.py`，规则同步 `docs/IMPORT_GUIDE.md` |
@@ -32,18 +32,18 @@
 | `backend/app/services/database_data.py`、`models/`、`db/`、`alembic/` | 可选持久化 | 阶段 B 扩展 |
 | `backend/app/schemas/`、`core/metric_dictionary.py` | 数据结构与指标字典 | WP1 按 v2 修改 |
 | `backend/tests/` | 后端测试 | WP1 起补"地块性格"和提醒测试 |
-| `frontend/src/services/__tests__/` | 五组 Node / SFC 测试 | 不等同于浏览器验收 |
+| `frontend/src/services/__tests__/` | 11 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
 
-## 六页现状与 v2 差距
+## 六页现状
 
-| 页面 | 文件 | 现状（2026-11-05 实测） | v2 差距 |
+| 页面 | 文件 | 纠偏前（2026-11-05 实测） | 现状（2026-11-06） |
 |---|---|---|---|
-| 场景驾驶舱 | `OverviewPage.vue` | 统计带 → 筛选 → 地图 + 单值详情 → 地块按钮 → 趋势 + 质量预警；1440×900 需滚动 | 一屏三栏、时间轴回放、地块列表、Inspector、设备与提醒 |
-| 地图孪生 | `MapAnalysisPage.vue` | 工具带 + 地图；默认无选中，右侧、趋势、指标表均为空态 | 色阶、图层面板、设备点、提醒高亮、比例尺、回放条、默认选中 |
-| 地块画像 | `PlotDetailPage.vue` | 版式尚可；面积、品种、日期写死在前端，农时与位置不符 | 字段 API 化、生育进度、水位目标带、事件与提醒历史 |
-| 指标对比 | `MetricComparePage.vue` | 排行柱从 0 开始，8 根柱几乎等高；状态 100% 正常 | 趋势叠加、坐标缩放、粒度切换 |
-| 预警分析 | `WarningAnalysisPage.vue` | 只有数据缺失 / 异常；地图视角过近并露出兜底底色 | 改为"预警提醒"，五类提醒、证据图 |
-| 系统说明 | `SystemDocsPage.vue` | 文字卡片堆叠，红绿渐变边界卡 | 五层架构、四层孪生、设备 / 规则 / 指标表 |
+| 场景驾驶舱 | `OverviewPage.vue` | 1440×900 需滚动，只有质量预警 | ✅ WP6：一屏三栏、时间轴回放、地块列表、Inspector、设备与提醒 |
+| 地图孪生 | `MapAnalysisPage.vue` | 默认无选中，右侧与趋势为空态 | ✅ WP7：色阶、图层面板、设备点、提醒高亮、比例尺、回放条、默认选中 |
+| 地块画像 | `PlotDetailPage.vue` | 面积、品种、日期写死在前端 | ✅ WP8：字段 API 化、生育进度、水位目标带、事件与提醒历史；水位图主宽度布局留 WP12 |
+| 指标对比 | `MetricComparePage.vue` | 排行柱从 0 开始，8 根柱几乎等高 | ✅ WP9：趋势叠加（日 / 小时）、坐标缩放、与均值差、区域对比 |
+| 预警提醒 | `WarningAnalysisPage.vue` | 只有数据缺失 / 异常；地图视角过近 | ✅ WP9：五类提醒、当日 / 全季、列表 + 地图 + 详情证据图 |
+| 系统说明 | `SystemDocsPage.vue` | 文字卡片堆叠，红绿渐变边界卡 | ✅ WP10：五层架构、四层孪生、数据阶段、规则 / 指标 / 设备表均来自 API |
 
 ## 设计资产与文档层级
 
@@ -65,4 +65,4 @@
 
 ## 接下来怎么继续
 
-后端 WP1 – WP3 已完成，前端需要的数据都已有接口。下一步从 WP4（视觉 token 与公共组件）和 WP5（地图层）开始，再做 WP6 驾驶舱一屏化与回放。
+WP1 – WP10 已完成。下一步是 WP11（报告导出：打印样式 + 图表保存图片），然后 WP12 全站两种尺寸截图验收并按实际画面回写用户手册与演示脚本。
