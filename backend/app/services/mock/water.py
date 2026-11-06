@@ -94,6 +94,11 @@ def simulate_water(growth: PlotGrowth, weather: WeatherSeries) -> WaterResult:
         code, low, high, can_irrigate = water_target(growth, day, cold_days)
 
         if code != last_target_code:
+            if last_target_code == "deep_water_protection":
+                for item in reversed(events):
+                    if item.event_type == "deep_water_protection" and item.ended_at is None:
+                        item.ended_at = moment
+                        break
             if code == "deep_water_protection":
                 events.append(ManagementEvent(
                     "deep_water_protection", "深水护胎", moment, None,
@@ -111,8 +116,10 @@ def simulate_water(growth: PlotGrowth, weather: WeatherSeries) -> WaterResult:
         weight = 0.85 / 12 if 6 <= moment.hour < 18 else 0.15 / 12
         et = et_day * weight
         percolation_per_day = persona.percolation_cm_per_day
+        irrigation_delay = persona.irrigation_delay_h
         if persona.leak_period and persona.leak_period[0] <= day <= persona.leak_period[1]:
             percolation_per_day = persona.leak_percolation_cm_per_day
+            irrigation_delay = persona.leak_irrigation_delay_h or irrigation_delay
         percolation = percolation_per_day / 24
         if level < 0:
             percolation *= 0.3
@@ -130,7 +137,7 @@ def simulate_water(growth: PlotGrowth, weather: WeatherSeries) -> WaterResult:
                 irrigating_since = None
         elif can_irrigate and level < low:
             if pending_irrigation is None:
-                pending_irrigation = moment + timedelta(hours=persona.irrigation_delay_h)
+                pending_irrigation = moment + timedelta(hours=irrigation_delay)
             elif moment >= pending_irrigation:
                 irrigating_since = moment
                 pending_irrigation = None

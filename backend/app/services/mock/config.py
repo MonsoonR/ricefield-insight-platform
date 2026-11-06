@@ -20,7 +20,7 @@ CROP_DESCRIPTION = "寒地单季粳稻（模拟）"
 VARIETY_NAME = "寒地粳稻（模拟品种）"
 SEASON_START = date(2025, 5, 20)
 SEASON_END = date(2025, 9, 30)
-DEFAULT_DATE = date(2025, 7, 20)
+DEFAULT_DATE = date(2025, 7, 22)  # 冷害刚过：低温提醒未解除、A02 跌破下限、B02 深水排不掉
 GENERATED_AT = datetime(2025, 10, 1, 9, 0, tzinfo=TZ)
 RANDOM_SEED = 20250520
 
@@ -115,6 +115,7 @@ class PlotPersona:
     percolation_cm_per_day: float = 0.25
     leak_period: tuple[date, date] | None = None  # 田埂渗漏时段
     leak_percolation_cm_per_day: float = 1.0
+    leak_irrigation_delay_h: int | None = None  # 渗漏期间管理者没察觉，复水更慢
     irrigation_delay_h: int = 3  # 水位跌破下限后多久开始复水
     drainage_delay_h: int = 6
     drainage_efficiency: float = 1.0
@@ -129,7 +130,7 @@ PERSONAS: tuple[PlotPersona, ...] = (
     PlotPersona("A01", "试验一区", "north", 0, "标准管理（对照田）", irrigation_delay_h=2),
     PlotPersona(
         "A02", "试验一区", "north", 1, "7 月起田埂渗漏、复水不及时，未做深水护胎",
-        percolation_cm_per_day=0.3, leak_period=A02_LEAK, irrigation_delay_h=18,
+        percolation_cm_per_day=0.3, leak_period=A02_LEAK, leak_irrigation_delay_h=18,
         cold_protection=False, growth_offset=-0.01,
     ),
     PlotPersona("A03", "试验一区", "north", 2, "田间节点曾离线", percolation_cm_per_day=0.3, deep_water_cm=14.0),

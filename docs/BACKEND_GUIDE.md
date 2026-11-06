@@ -27,8 +27,8 @@ backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --rel
 |---|---|---|
 | `services/mock/` | 已实现（WP1） | `config`、`geometry`、`weather`、`growth`（含有效积温与生育期估计）、`water`、`sensors`、`bundle`；集中配置与随机种子，`build_mock_bundle()` 带缓存 |
 | `services/aggregation.py` | 已实现（WP1） | 小时 → 日聚合，按指标字典的 `aggregation`；异常值不进数值、质量标记取最严重 |
-| `services/reminder_rules.py` | 规划（WP2） | 规则定义与阈值（来自 `docs/IMPORT_GUIDE.md`） |
-| `services/reminders.py` | 规划（WP2） | 规则执行、提醒生成、解除判定、证据组装 |
+| `services/reminder_rules.py` | 已实现（WP2） | 14 条规则定义与集中阈值 |
+| `services/reminders.py` | 已实现（WP2） | 目标区间推算、规则执行、提醒生成与解除、证据组装、回放口径 |
 | `services/mvp_data.py` | 已切换到 Mock v2 | 现有查询服务，基于日聚合值；WP3 扩展新接口 |
 
 生育期估计放在 `services/mock/growth.py`，阶段 B 接入真实数据时再抽成独立服务。

@@ -26,9 +26,9 @@
 | `DataSource` | 7 个来源：边界、田间节点、气象站、调查、化验、农事记录、派生计算 |
 | `DataQualityIssue` | 已扩展 `device_id`、`started_at`、`ended_at`；连续异常读数合并为一条；`QualityFlag` 增加 `drift` |
 | `GrowthStageRecord`、`FarmEvent` | 已实现 |
-| `ReminderRule`、`Reminder` | 未实现（WP2） |
+| `ReminderRule`、`Reminder`、`ReminderEvidence` | 已实现（WP2）；`Reminder` 比下文多一个 `affected_plot_ids`，用于场景级提醒（如冷害）列出受影响地块 |
 
-生育期、农事事件、设备尚未通过 API 暴露（WP3）。`DatabaseDataStore` 暂按日聚合结构读取旧表。
+生育期、农事事件、设备、提醒尚未通过 API 暴露（WP3）。`DatabaseDataStore` 暂按日聚合结构读取旧表。
 
 ## v2 目标
 
@@ -56,7 +56,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `season_start` / `season_end` | date | 本季观测范围，演示默认 2025-05-20 至 2025-09-30 |
-| `default_date` | date | 首次打开时的回放日期，演示默认 2025-07-20 |
+| `default_date` | date | 首次打开时的回放日期，演示默认 2025-07-22 |
 | `data_mode` | `mock` \| `device` | 当前数据模式 |
 | `crop` | string | 作物说明，如"寒地单季粳稻（模拟）" |
 
@@ -166,7 +166,8 @@
 | `rule_code` | string | 触发规则 |
 | `category` | string | 同规则 |
 | `level` | `info` \| `attention` \| `warning` \| `critical` | 前端映射为 提示 / 关注 / 预警 / 严重 |
-| `plot_id` / `device_id` | string \| null | 对象 |
+| `plot_id` / `device_id` | string \| null | 对象；场景级提醒 `plot_id` 为空 |
+| `affected_plot_ids` | string[] | 受影响地块；地块级提醒即为自身 |
 | `stage_code` | string \| null | 触发时所处生育期 |
 | `metric_code` | string \| null | 相关指标 |
 | `triggered_at` / `resolved_at` | datetime | 触发与解除时间；未解除为 null |

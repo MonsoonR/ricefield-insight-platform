@@ -199,6 +199,50 @@ class GrowthStageRecord(BaseModel):
     status: StageStatus = "estimated"
 
 
+ReminderCategory = Literal["water", "environment", "growth_stage", "device", "data_quality"]
+ReminderLevel = Literal["info", "attention", "warning", "critical"]
+
+
+class ReminderRule(BaseModel):
+    rule_code: str
+    category: ReminderCategory
+    name: str
+    applies_to_stages: list[str] = Field(default_factory=list)
+    condition: str
+    thresholds: dict[str, float]
+    default_level: ReminderLevel
+    reference: str
+
+
+class ReminderEvidence(BaseModel):
+    observation_ids: list[str] = Field(default_factory=list)
+    batch_id: str | None = None
+    data_source_id: str | None = None
+    issue_id: str | None = None
+
+
+class Reminder(BaseModel):
+    reminder_id: str
+    scenario_id: str
+    rule_code: str
+    category: ReminderCategory
+    level: ReminderLevel
+    plot_id: str | None = None
+    plot_code: str | None = None
+    affected_plot_ids: list[str] = Field(default_factory=list)
+    device_id: str | None = None
+    stage_code: str | None = None
+    metric_code: str | None = None
+    triggered_at: datetime
+    resolved_at: datetime | None = None
+    observed_value: float | None = None
+    threshold: str
+    title: str
+    message: str
+    suggestion: str
+    evidence: ReminderEvidence
+
+
 class FarmEvent(BaseModel):
     event_id: str
     plot_id: str | None = None

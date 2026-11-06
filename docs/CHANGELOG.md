@@ -1,5 +1,29 @@
 # 变更记录
 
+## 2026-11-06（WP2 智能提醒规则引擎）
+
+### 新增
+
+- 新增 `backend/app/services/reminder_rules.py`：水分 W01 – W04、环境 E01 – E03、生育期 G01 – G02、设备 D01 – D02、数据质量 Q01 – Q03 共 14 条规则，阈值集中配置并写明依据。
+- 新增 `backend/app/services/reminders.py`：按指标字典分阶段目标 + 农事记录（晒田、断水、深水护胎）独立推算目标区间；连续超限按小时合并为一条提醒，带触发 / 解除时间、触发值、阈值、生育期与证据（读数 ID、批次、来源或质量问题 ID）；环境类为场景级并列出受影响地块，冷害提醒点名未深水护胎的地块；`reminders_active_on(day)` 提供回放口径。
+- 数据模型新增 `ReminderRule`、`Reminder`、`ReminderEvidence`（`Reminder` 含 `affected_plot_ids`）。
+- 新增 `backend/tests/test_reminders.py`（14 项）：合成读数覆盖 W01 – W04 命中 / 不命中与级别升级、异常值不触发；Mock 场景中各性格的命中；对照田只收到生育期提示；证据可回查、文案以"需结合田间实际确认。"结尾且不含处方词。
+
+### 修改
+
+- A02 的慢复水（18 h）改为只发生在 7 月 1 日至 8 月 14 日渗漏期间，避免 5–6 月产生无关提醒。
+- 深水护胎农事事件补上结束时间。
+- 默认回放日期由 2025-07-20 调整为 2025-07-22：冷害提醒未解除、A02 跌破下限、B02 深水排不掉、B03 生育落后，活跃 4 条覆盖三类；该日水位 4.0 – 14.7 cm，地图差异更明显。
+
+### 文档更新
+
+- 同步 `docs/IMPORT_GUIDE.md`（规则口径、目标区间推算方式、实测规模与回放口径）、`docs/DATA_MODEL.md`、`docs/API.md`、`docs/DESIGN_SYSTEM.md`、`docs/FRONTEND_GUIDE.md`、`docs/BACKEND_GUIDE.md`、`docs/NEXT_ACTION_TODO.md`、`docs/PROJECT_INVENTORY.md`。
+
+### 验证
+
+- 后端 `pytest backend\tests`：60 passed。全季 33 条提醒；当前 Mock 中 W02、E02、E03、D02 无命中，由合成数据测试覆盖。
+- 未改前端，未运行前端测试与构建。
+
 ## 2026-11-06（WP1 Mock 数据 v2）
 
 ### 新增

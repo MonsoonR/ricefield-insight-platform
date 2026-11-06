@@ -34,7 +34,7 @@
 2026-11-06 WP1 后的变化（接口路径不变）：
 
 - 数据来自 Mock v2：季节 2025-05-20 至 2025-09-30（134 天）、18 个指标；`maturity_prediction` 返回 404。
-- 场景增加 `default_date`（2025-07-20）、`crop`，`data_mode` 为 `mock`。
+- 场景增加 `default_date`（2025-07-22）、`crop`，`data_mode` 为 `mock`。
 - `/overview` 的 `default_metric_code` 为 `water_level`，`default_observed_at` 为场景默认日期；"预警数量"统计卡当前为数据质量问题数（6）；`quality_counts` 增加 `drift`。
 - `/metrics` 每项增加 `level`、`priority`、`frequency`、`aggregation`、`stage_ranges`。
 - `/plots` 每项增加 `area_mu`、`variety_name`、`transplant_date`、`device_ids`、`management_note`。
@@ -53,7 +53,7 @@
 {
   "data_mode": "mock",
   "season": {"start": "2025-05-20", "end": "2025-09-30", "crop": "寒地单季粳稻（模拟）"},
-  "default_date": "2025-07-20",
+  "default_date": "2025-07-22",
   "default_metric_code": "water_level",
   "baseline_stage": {"stage_code": "jointing_booting", "stage_name": "拔节孕穗期"},
   "device_summary": {"total": 9, "online": 9, "offline": 0},

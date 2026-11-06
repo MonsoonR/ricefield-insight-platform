@@ -56,7 +56,7 @@ def test_scenario_covers_single_season_with_default_playback_date(bundle):
     assert scenario.data_mode == "mock"
     assert scenario.date_range.start_date == date(2025, 5, 20)
     assert scenario.date_range.end_date == date(2025, 9, 30)
-    assert scenario.default_date == date(2025, 7, 20)
+    assert scenario.default_date == date(2025, 7, 22)
     assert "模拟" in scenario.crop
 
 
@@ -249,7 +249,7 @@ def test_b04_water_temperature_drifts_then_recovers(hourly):
 
 
 def test_default_date_water_levels_show_clear_spatial_differences(daily):
-    day = date(2025, 7, 20)
+    day = config.DEFAULT_DATE
     values = [daily[(code, "water_level")][day].value for code in ("A01", "A02", "A03", "A04", "B01", "B02", "B03", "B04")]
     assert max(values) - min(values) >= 8
     assert len({round(value / 2) for value in values}) >= 3

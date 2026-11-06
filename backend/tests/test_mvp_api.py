@@ -47,7 +47,7 @@ def test_scenario_apis_return_default_current_mock_scenario(
     assert current["plot_count"] == 8
     assert current["metric_count"] == 18
     assert current["date_range"] == {"start_date": "2025-05-20", "end_date": "2025-09-30"}
-    assert current["default_date"] == "2025-07-20"
+    assert current["default_date"] == "2025-07-22"
 
     assert detail_response.status_code == 200
     assert detail_response.json() == current
@@ -113,7 +113,7 @@ def test_scenario_overview_returns_dashboard_ready_twin_state(
     ]
     assert 90 <= body["health_score"] <= 100
     assert body["default_metric_code"] == "water_level"
-    assert body["default_observed_at"] == "2025-07-20"
+    assert body["default_observed_at"] == "2025-07-22"
     assert body["quality_counts"]["missing"] >= 4
     assert body["quality_counts"]["drift"] >= 1
     assert body["region_status"] == [
@@ -168,7 +168,7 @@ def test_metric_compare_defaults_to_playback_date_and_ranks_plots(client_with_de
     assert response.status_code == 200
     body = response.json()
     assert body["metric_code"] == "water_level"
-    assert body["observed_at"] == "2025-07-20"
+    assert body["observed_at"] == "2025-07-22"
     assert body["total"] == 8
     assert body["items"][-1]["plot_code"] == "A02"  # 渗漏地块水位最低
     assert body["items"] == sorted(body["items"], key=lambda item: item["rank"])
