@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from datetime import date
+import datetime as dt
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -63,6 +64,33 @@ class RegionStatus(BaseModel):
     warning_count: int
 
 
+class SeasonInfo(BaseModel):
+    start: date
+    end: date
+    crop: str | None = None
+
+
+class StageBrief(BaseModel):
+    stage_code: str
+    stage_name: str
+
+
+class DeviceSummary(BaseModel):
+    total: int
+    online: int
+    offline: int
+
+
+class ReminderSummary(BaseModel):
+    open: int
+    by_level: dict[str, int]
+    by_category: dict[str, int]
+
+
+class OverviewQuery(BaseModel):
+    date: dt.date | None = None
+
+
 class ScenarioOverviewResponse(BaseModel):
     scenario: TwinScenario
     stat_cards: list[TwinStatCard]
@@ -71,6 +99,13 @@ class ScenarioOverviewResponse(BaseModel):
     default_observed_at: date
     quality_counts: dict[str, int]
     region_status: list[RegionStatus]
+    data_mode: str | None = None
+    season: SeasonInfo | None = None
+    default_date: date | None = None
+    as_of_date: date | None = None
+    baseline_stage: StageBrief | None = None
+    device_summary: DeviceSummary | None = None
+    reminder_summary: ReminderSummary | None = None
 
 
 class MapLayersQuery(BaseModel):
@@ -81,9 +116,13 @@ class MapLayersQuery(BaseModel):
 
 
 class MapLegend(BaseModel):
+    type: Literal["continuous"] = "continuous"
     metric_code: str | None = None
     unit: str | None = None
     color_scale: str | None = None
+    min: float | None = None
+    max: float | None = None
+    color_stops: list[tuple[float, str]] = []
     no_data_color: str = "#D9D9D9"
     missing_color: str = "#BFBFBF"
     outlier_color: str = "#FA8C16"
@@ -115,11 +154,21 @@ class PlotMetricSnapshot(BaseModel):
     data_source_id: str
 
 
+class PlotSummaryQuery(BaseModel):
+    scenario_id: str | None = None
+    date: dt.date | None = None
+
+
 class PlotSummaryResponse(BaseModel):
     plot: Plot
     latest_observations: list[PlotMetricSnapshot]
     quality_counts: dict[str, int]
     batch_ids: list[str]
+    as_of_date: date | None = None
+    current_stage: str | None = None
+    current_stage_name: str | None = None
+    expected_heading_date: date | None = None
+    expected_maturity_date: date | None = None
 
 
 class PlotSeriesQuery(BaseModel):
@@ -127,14 +176,26 @@ class PlotSeriesQuery(BaseModel):
     metric_code: str | None = None
     start_date: date | None = None
     end_date: date | None = None
+    granularity: Literal["day", "hour"] = "day"
 
 
 class SeriesPoint(BaseModel):
     observed_at: date
+    observed_time: datetime | None = None
     value: float | int | None
+    value_min: float | int | None = None
+    value_max: float | int | None = None
     quality_flag: QualityFlag
     batch_id: str
     data_source_id: str
+
+
+class TargetBandPoint(BaseModel):
+    date: dt.date
+    target_code: str
+    target_name: str
+    min: float
+    max: float
 
 
 class MetricSeries(BaseModel):
@@ -142,6 +203,7 @@ class MetricSeries(BaseModel):
     metric_name: str
     unit: str
     points: list[SeriesPoint]
+    target_band: list[TargetBandPoint] | None = None
 
 
 class PlotSeriesResponse(BaseModel):
@@ -178,12 +240,18 @@ class MetricCompareItem(BaseModel):
     observed_at: date
 
 
+class ScaleHint(BaseModel):
+    min: float
+    max: float
+
+
 class MetricCompareResponse(BaseModel):
     metric_code: str
     metric_name: str
     observed_at: date
     items: list[MetricCompareItem]
     total: int
+    scale_hint: ScaleHint | None = None
 
 
 class WarningItem(BaseModel):

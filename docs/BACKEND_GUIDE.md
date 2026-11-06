@@ -29,7 +29,11 @@ backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --rel
 | `services/aggregation.py` | 已实现（WP1） | 小时 → 日聚合，按指标字典的 `aggregation`；异常值不进数值、质量标记取最严重 |
 | `services/reminder_rules.py` | 已实现（WP2） | 14 条规则定义与集中阈值 |
 | `services/reminders.py` | 已实现（WP2） | 目标区间推算、规则执行、提醒生成与解除、证据组装、回放口径 |
-| `services/mvp_data.py` | 已切换到 Mock v2 | 现有查询服务，基于日聚合值；WP3 扩展新接口 |
+| `services/mvp_data.py` | 已切换到 Mock v2，WP3 扩展 | 现有查询接口：日聚合值、回放日期、色阶、目标带、坐标轴建议 |
+| `services/color_scale.py` | 已实现（WP3） | 连续色阶插值与图例色标 |
+| `services/twin_queries.py` | 已实现（WP3） | 索引、色阶范围、生育期、设备状态、提醒统计、目标带等公共查询 |
+| `services/twin_endpoints.py` | 已实现（WP3） | 设备、气象、生育期、时间轴、农事事件、提醒、趋势对比 |
+| `api/twin.py`、`schemas/twin_api.py` | 已实现（WP3） | v2 新增接口路由与结构；非 Mock 后端返回 501 |
 
 生育期估计放在 `services/mock/growth.py`，阶段 B 接入真实数据时再抽成独立服务。
 

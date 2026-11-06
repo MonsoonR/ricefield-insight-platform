@@ -82,7 +82,7 @@ class DatabaseDataStore:
             created_at=DEFAULT_SCENARIO_CREATED_AT,
         )
 
-    def get_scenario_overview(self, scenario_id: str | None = None) -> ScenarioOverviewResponse:
+    def get_scenario_overview(self, scenario_id: str | None = None, as_of: date | None = None) -> ScenarioOverviewResponse:  # noqa: ARG002  as_of 待阶段 B 支持
         scenario = self.get_scenario(scenario_id or DEFAULT_SCENARIO_ID)
         if scenario is None:
             raise ValueError(scenario_id or "")
@@ -179,7 +179,7 @@ class DatabaseDataStore:
             ),
         )
 
-    def get_plot_summary(self, plot_id: str) -> PlotSummaryResponse | None:
+    def get_plot_summary(self, plot_id: str, as_of: date | None = None) -> PlotSummaryResponse | None:  # noqa: ARG002
         plot = self.get_plot(plot_id)
         if plot is None:
             return None

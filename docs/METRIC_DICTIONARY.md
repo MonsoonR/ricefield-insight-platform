@@ -64,4 +64,4 @@
 
 2026-11-06 WP1 已按上表实现：`backend/app/core/metric_dictionary.py` 共 18 个指标，每个指标带 `level`、`priority`、`frequency`、`aggregation`，`water_level` 带分生育期目标 `stage_ranges`（另含插秧前与晒田目标）；`DEFAULT_METRIC_CODE = "water_level"`；`maturity_prediction` 已删除，前端引用同步移除。
 
-尚未实现：地图按 `color_scale` 连续着色（WP3 后端计算 `fill_color`，WP5 前端图例），当前地图仍按质量标记填色。
+WP3 已实现地图按 `color_scale` 连续着色（后端 `services/color_scale.py` 计算 `fill_color` 与图例色标）；前端渐变图例与描边表达质量标记在 WP5 完成。

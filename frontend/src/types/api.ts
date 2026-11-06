@@ -1,6 +1,9 @@
 export type RegionCode = 'all' | 'east' | 'west';
 export type ApiRegionName = '试验一区' | '试验二区';
-export type QualityFlag = 'normal' | 'missing' | 'outlier' | 'error' | string;
+export type QualityFlag = 'normal' | 'missing' | 'outlier' | 'drift' | 'error' | string;
+export type ReminderCategory = 'water' | 'environment' | 'growth_stage' | 'device' | 'data_quality';
+export type ReminderLevel = 'info' | 'attention' | 'warning' | 'critical';
+export type Granularity = 'day' | 'hour';
 export type PlaceholderStatus = 'placeholder' | string;
 
 export interface ApiListResponse<T> {
@@ -22,6 +25,8 @@ export interface TwinScenario {
   metric_count: number;
   date_range: DateRange;
   created_at: string;
+  default_date?: string | null;
+  crop?: string | null;
 }
 
 export interface TwinStatCard {
@@ -44,6 +49,27 @@ export interface ScenarioOverviewResponse {
   default_observed_at: string;
   quality_counts: Record<string, number>;
   region_status: RegionStatus[];
+  data_mode?: string | null;
+  season?: { start: string; end: string; crop?: string | null } | null;
+  default_date?: string | null;
+  as_of_date?: string | null;
+  baseline_stage?: StageBrief | null;
+  device_summary?: { total: number; online: number; offline: number } | null;
+  reminder_summary?: {
+    open: number;
+    by_level: Partial<Record<ReminderLevel, number>>;
+    by_category: Partial<Record<ReminderCategory, number>>;
+  } | null;
+}
+
+export interface StageBrief {
+  stage_code: string;
+  stage_name: string;
+}
+
+export interface NumberRange {
+  min: number;
+  max: number;
 }
 
 export interface Metric {
@@ -60,6 +86,11 @@ export interface Metric {
   color_scale?: string | null;
   description?: string;
   source_type?: string;
+  level?: 'plot' | 'scenario';
+  priority?: 'core' | 'auxiliary' | 'secondary' | 'derived';
+  frequency?: string;
+  aggregation?: 'mean' | 'sum' | 'last';
+  stage_ranges?: Record<string, NumberRange> | null;
 }
 
 export interface Plot {
@@ -96,6 +127,12 @@ export interface MapFeatureProperties {
   fill_color?: string | null;
   batch_id?: string | null;
   data_source_id?: string | null;
+  value_min?: number | null;
+  value_max?: number | null;
+  stage_code?: string | null;
+  stage_name?: string | null;
+  open_reminder_count?: number;
+  max_reminder_level?: ReminderLevel | null;
 }
 
 export interface MapFeature {
@@ -117,9 +154,13 @@ export interface MapLayer {
 }
 
 export interface MapLegend {
+  type?: 'continuous';
   metric_code?: string | null;
   unit?: string | null;
   color_scale?: string | null;
+  min?: number | null;
+  max?: number | null;
+  color_stops?: Array<[number, string]>;
   no_data_color: string;
   missing_color: string;
   outlier_color: string;
@@ -149,14 +190,30 @@ export interface PlotSummaryResponse {
   latest_observations: PlotMetricSnapshot[];
   quality_counts: Record<string, number>;
   batch_ids: string[];
+  as_of_date?: string | null;
+  current_stage?: string | null;
+  current_stage_name?: string | null;
+  expected_heading_date?: string | null;
+  expected_maturity_date?: string | null;
 }
 
 export interface PlotSeriesPoint {
   observed_at: string;
+  observed_time?: string | null;
   value: number | string | null;
+  value_min?: number | null;
+  value_max?: number | null;
   quality_flag: QualityFlag;
   batch_id: string;
   data_source_id: string;
+}
+
+export interface TargetBandPoint {
+  date: string;
+  target_code: string;
+  target_name: string;
+  min: number;
+  max: number;
 }
 
 export interface MetricSeries {
@@ -164,6 +221,7 @@ export interface MetricSeries {
   metric_name: string;
   unit: string;
   points: PlotSeriesPoint[];
+  target_band?: TargetBandPoint[] | null;
 }
 
 export interface PlotSeriesResponse {
@@ -205,6 +263,7 @@ export interface MetricCompareResponse {
   observed_at: string;
   items: MetricCompareItem[];
   total: number;
+  scale_hint?: NumberRange | null;
 }
 
 export interface WarningItem {
@@ -227,4 +286,151 @@ export interface WarningsResponse {
   items: WarningItem[];
   total: number;
   filters: AnalysisFilters;
+}
+
+// ---------- v2 新增接口（WP3） ----------
+
+export interface Device {
+  device_id: string;
+  device_code: string;
+  device_name: string;
+  device_type: 'field_node' | 'weather_station';
+  plot_id?: string | null;
+  location: { lon: number; lat: number };
+  metric_codes: string[];
+  status: 'online' | 'offline' | 'fault';
+  last_seen_at?: string | null;
+  battery_pct?: number | null;
+  signal_rssi?: number | null;
+  data_source_id: string;
+}
+
+export interface DevicesResponse extends ApiListResponse<Device> {
+  as_of: string;
+}
+
+export interface DeviceDetailResponse {
+  device: Device;
+  as_of: string;
+  uptime_ratio: number;
+  offline_hours: number;
+}
+
+export interface WeatherSeriesResponse {
+  device_id: string;
+  granularity: Granularity;
+  series: MetricSeries[];
+}
+
+export interface GrowthStageRecord {
+  plot_id: string;
+  plot_code: string;
+  stage_code: string;
+  stage_name: string;
+  start_date: string;
+  end_date?: string | null;
+  method: 'calendar' | 'gdd' | 'image' | 'manual';
+  gdd_at_start?: number | null;
+  confidence: number;
+  status: 'estimated' | 'confirmed';
+}
+
+export interface GrowthStagesResponse {
+  plot_id: string;
+  plot_code: string;
+  transplant_date?: string | null;
+  records: GrowthStageRecord[];
+  thresholds: Record<string, number>;
+  accumulated_temperature: Array<{ date: string; value: number }>;
+  expected_heading_date?: string | null;
+  expected_maturity_date?: string | null;
+}
+
+export interface FarmEvent {
+  event_id: string;
+  plot_id?: string | null;
+  plot_code?: string | null;
+  event_type: string;
+  event_name: string;
+  started_at: string;
+  ended_at?: string | null;
+  description: string;
+  data_source_id: string;
+}
+
+export interface TimelineResponse {
+  start_date: string;
+  end_date: string;
+  default_date?: string | null;
+  baseline_plot_id: string;
+  baseline_stages: GrowthStageRecord[];
+  plot_stages: GrowthStageRecord[];
+  events: FarmEvent[];
+  reminder_counts: Array<{ date: string; total: number; by_level: Partial<Record<ReminderLevel, number>> }>;
+}
+
+export interface ReminderEvidence {
+  observation_ids: string[];
+  batch_id?: string | null;
+  data_source_id?: string | null;
+  issue_id?: string | null;
+}
+
+export interface Reminder {
+  reminder_id: string;
+  scenario_id: string;
+  rule_code: string;
+  category: ReminderCategory;
+  level: ReminderLevel;
+  plot_id?: string | null;
+  plot_code?: string | null;
+  affected_plot_ids: string[];
+  device_id?: string | null;
+  stage_code?: string | null;
+  metric_code?: string | null;
+  triggered_at: string;
+  resolved_at?: string | null;
+  observed_value?: number | null;
+  threshold: string;
+  title: string;
+  message: string;
+  suggestion: string;
+  evidence: ReminderEvidence;
+}
+
+export interface RemindersResponse extends ApiListResponse<Reminder> {
+  by_category: Partial<Record<ReminderCategory, number>>;
+  by_level: Partial<Record<ReminderLevel, number>>;
+}
+
+export interface ReminderRule {
+  rule_code: string;
+  category: ReminderCategory;
+  name: string;
+  applies_to_stages: string[];
+  condition: string;
+  thresholds: Record<string, number>;
+  default_level: ReminderLevel;
+  reference: string;
+}
+
+export interface ReminderDetailResponse {
+  reminder: Reminder;
+  rule: ReminderRule;
+  evidence_readings: Array<{
+    observation_id: string;
+    metric_code: string;
+    observed_time: string;
+    value: number | null;
+    unit: string;
+    quality_flag: QualityFlag;
+  }>;
+}
+
+export interface TrendCompareResponse {
+  metric_code: string;
+  metric_name: string;
+  unit: string;
+  granularity: Granularity;
+  items: Array<{ plot_id: string; plot_code: string; region?: string | null; series: MetricSeries }>;
 }

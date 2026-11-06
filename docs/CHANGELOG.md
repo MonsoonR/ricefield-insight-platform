@@ -1,5 +1,32 @@
 # 变更记录
 
+## 2026-11-06（WP3 后端 API v2）
+
+### 新增
+
+- 新增 10 个接口：`/devices`、`/devices/{id}`、`/weather/series`、`/plots/{id}/growth-stages`、`/scenarios/{id}/timeline`、`/farm-events`、`/reminders`、`/reminders/rules`、`/reminders/{id}`、`/analysis/trend-compare`；结构见 `backend/app/schemas/twin_api.py`，路由 `backend/app/api/twin.py`（非 Mock 后端返回 501）。
+- 新增 `services/color_scale.py`（连续色阶，田面水位 0 cm 为中性色）、`services/twin_queries.py`（公共查询与缓存）、`services/twin_endpoints.py`（新接口业务逻辑）。
+- 新增 `backend/tests/test_api_v2.py`（13 项）。
+
+### 修改
+
+- `/overview` 支持 `date`，增加季节、默认日期、对照田生育期、设备在线数、活跃提醒统计。
+- `/map/layers` 的 `fill_color` 改为按数值连续着色，图例返回 `min`、`max`、`color_stops`；地块属性增加日内最小 / 最大值、生育期、活跃提醒数与最高级别。
+- `/plots/{id}/summary` 支持 `date` 回放口径，增加当前生育期与预计抽穗 / 成熟日期。
+- `/plots/{id}/series` 支持 `granularity=hour`；点位增加 `value_min`、`value_max`、`observed_time`；田面水位返回目标带（与提醒规则同口径）。
+- `/analysis/metric-compare` 增加 `scale_hint`。
+- 前端 `src/types/api.ts` 同步全部新字段与新接口类型；页面未改。由于地图直接使用后端 `fill_color`，驾驶舱与地图页的地块已按水位深浅显示不同颜色。
+
+### 文档更新
+
+- 重写 `docs/API.md` 为已实现契约；同步 `docs/METRIC_DICTIONARY.md`、`docs/DATA_MODEL.md`、`docs/BACKEND_GUIDE.md`、`docs/NEXT_ACTION_TODO.md`、`docs/PROJECT_INVENTORY.md`。
+
+### 验证
+
+- 后端 `pytest backend\tests`：73 passed。
+- 前端五组服务测试通过，`npm --prefix frontend run build` 通过。
+- 浏览器（1440×900）：驾驶舱地图 07-22 按水位着色，B02 最深、A02 最浅。
+
 ## 2026-11-06（WP2 智能提醒规则引擎）
 
 ### 新增

@@ -17,9 +17,11 @@ from app.schemas.mvp_api import (
     MapLayersResponse,
     MetricCompareResponse,
     MetricsResponse,
+    OverviewQuery,
     PlotListQuery,
     PlotSeriesQuery,
     PlotSeriesResponse,
+    PlotSummaryQuery,
     PlotSummaryResponse,
     PlotsResponse,
     ScenarioQuery,
@@ -73,10 +75,11 @@ def read_scenario(
 @router.get("/scenarios/{scenario_id}/overview", response_model=ScenarioOverviewResponse)
 def read_scenario_overview(
     scenario_id: str,
+    query: Annotated[OverviewQuery, Depends()],
     data_store: Annotated[Any, Depends(get_mvp_data_store)],
 ) -> ScenarioOverviewResponse:
     _ensure_scenario_exists(scenario_id, data_store)
-    return data_store.get_scenario_overview(scenario_id)
+    return data_store.get_scenario_overview(scenario_id, as_of=query.date)
 
 
 @router.get("/metrics", response_model=MetricsResponse)
@@ -121,11 +124,11 @@ def read_map_layers(
 @router.get("/plots/{plotId}/summary", response_model=PlotSummaryResponse)
 def read_plot_summary(
     plotId: str,
-    query: Annotated[ScenarioQuery, Depends()],
+    query: Annotated[PlotSummaryQuery, Depends()],
     data_store: Annotated[Any, Depends(get_mvp_data_store)],
 ) -> PlotSummaryResponse:
     _ensure_scenario_exists(query.scenario_id, data_store)
-    summary = data_store.get_plot_summary(plotId)
+    summary = data_store.get_plot_summary(plotId, as_of=query.date)
     if summary is None:
         raise HTTPException(status_code=404, detail=f"未找到地块：{plotId}")
     return summary

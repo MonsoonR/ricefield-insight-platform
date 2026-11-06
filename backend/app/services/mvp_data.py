@@ -34,13 +34,20 @@ from app.schemas.mvp_api import (
     PlotSummaryResponse,
     PlotsResponse,
     RegionStatus,
+    DeviceSummary,
+    ReminderSummary,
+    ScaleHint,
     ScenarioOverviewResponse,
     ScenariosResponse,
+    SeasonInfo,
     SeriesPoint,
+    StageBrief,
     TwinStatCard,
     WarningItem,
     WarningsResponse,
 )
+from app.services import twin_queries
+from app.services.color_scale import color_for
 from app.services.mock import build_mock_bundle
 from app.services.mock import config as mock_config
 
@@ -103,7 +110,11 @@ class MvpDataStore:
             return None
         return build_mock_bundle().scenario
 
-    def get_scenario_overview(self, scenario_id: str | None = None) -> ScenarioOverviewResponse:
+    def get_scenario_overview(
+        self,
+        scenario_id: str | None = None,
+        as_of: date | None = None,
+    ) -> ScenarioOverviewResponse:
         scenario = self.get_scenario(scenario_id or DEFAULT_SCENARIO_ID)
         if scenario is None:
             raise ValueError(scenario_id or "")
@@ -116,7 +127,20 @@ class MvpDataStore:
         start_date = dates[0]
         end_date = dates[-1]
         default_date = scenario.default_date if scenario.default_date in dates else end_date
+        day = as_of or default_date
+        devices = twin_queries.device_states(day)
+        online = sum(1 for device in devices if device.status == "online")
+        active = twin_queries.active_reminders(day)
+        by_category, by_level = twin_queries.count_reminders(active)
+        stage_code, stage_name = twin_queries.stage_on(twin_queries.plot_code_of(snapshot.plots[0].plot_id), day)
         return ScenarioOverviewResponse(
+            data_mode=scenario.data_mode,
+            season=SeasonInfo(start=start_date, end=end_date, crop=scenario.crop),
+            default_date=default_date,
+            as_of_date=day,
+            baseline_stage=StageBrief(stage_code=stage_code, stage_name=stage_name),
+            device_summary=DeviceSummary(total=len(devices), online=online, offline=len(devices) - online),
+            reminder_summary=ReminderSummary(open=len(active), by_level=by_level, by_category=by_category),
             scenario=scenario,
             stat_cards=[
                 TwinStatCard(label="地块数量", value=str(len(snapshot.plots)), note="程序生成示例地块（Mock）"),
@@ -166,10 +190,28 @@ class MvpDataStore:
             observed_at=query.observed_at,
         )
         metric = get_metric_by_code(query.metric_code) if query.metric_code else None
-        features = [
-            self._plot_feature(plot, observations_by_plot.get(plot.plot_id), metric)
-            for plot in plots
-        ]
+        stops = list(twin_queries.legend_stops(metric.metric_code)) if metric else []
+        stats_day = query.observed_at or self.get_current_scenario().default_date
+        reminder_stats = twin_queries.plot_reminder_stats(stats_day) if stats_day else {}
+        features = []
+        for plot in plots:
+            feature = self._plot_feature(plot, observations_by_plot.get(plot.plot_id), metric)
+            properties = feature["properties"]
+            observation = observations_by_plot.get(plot.plot_id)
+            if stops:
+                properties["fill_color"] = color_for(observation.value if observation else None, stops)
+            properties["value_min"] = observation.value_min if observation else None
+            properties["value_max"] = observation.value_max if observation else None
+            if stats_day:
+                stage_code, stage_name = twin_queries.stage_on(plot.plot_code, stats_day)
+                count, level = reminder_stats.get(plot.plot_id, (0, None))
+                properties.update(
+                    stage_code=stage_code,
+                    stage_name=stage_name,
+                    open_reminder_count=count,
+                    max_reminder_level=level,
+                )
+            features.append(feature)
         layer = GeoJsonLayer(
             layer_id="plots",
             layer_name="地块边界",
@@ -184,22 +226,35 @@ class MvpDataStore:
                 metric_code=metric.metric_code if metric else None,
                 unit=metric.unit if metric else None,
                 color_scale=metric.color_scale if metric else None,
+                min=stops[0][0] if stops else None,
+                max=stops[-1][0] if stops else None,
+                color_stops=stops,
+                no_data_color=twin_queries.NO_DATA_COLOR,
             ),
         )
 
-    def get_plot_summary(self, plot_id: str) -> PlotSummaryResponse | None:
+    def get_plot_summary(self, plot_id: str, as_of: date | None = None) -> PlotSummaryResponse | None:
+        """as_of 给定时，最新观测与生育期按截至该日的口径返回（用于回放）。"""
         plot = self.get_plot(plot_id)
         if plot is None:
             return None
 
-        observations = self._filter_observations(plot_id=plot_id)
+        observations = self._filter_observations(plot_id=plot_id, end_date=as_of)
         latest = self._latest_observations_by_metric(observations)
         quality_counts = _quality_counts(observations)
+        day = as_of or self.get_current_scenario().date_range.end_date
+        stage_code, stage_name = twin_queries.stage_on(plot.plot_code, day)
+        heading, maturity = twin_queries.expected_dates(plot.plot_code)
         return PlotSummaryResponse(
             plot=plot,
             latest_observations=[self._snapshot_from_observation(record) for record in latest],
             quality_counts={flag: count for flag, count in quality_counts.items() if count},
             batch_ids=sorted({record.batch_id for record in observations}),
+            as_of_date=day,
+            current_stage=stage_code,
+            current_stage_name=stage_name,
+            expected_heading_date=heading,
+            expected_maturity_date=maturity,
         )
 
     def get_plot_series(
@@ -227,12 +282,23 @@ class MvpDataStore:
             if metric is None:
                 continue
             records = sorted(grouped[metric_code], key=_observation_sort_key)
+            if query.granularity == "hour" and metric.frequency == "1h":
+                owner = plot.plot_code if metric.level == "plot" else mock_config.WEATHER_STATION_ID
+                points = twin_queries.hourly_points(owner, metric_code, query.start_date, query.end_date)
+            else:
+                points = [self._series_point(record) for record in records]
+            target_band = None
+            if metric_code == "water_level":
+                target_band = twin_queries.target_band_points(
+                    plot.plot_code, [record.observed_at for record in records]
+                )
             series.append(
                 MetricSeries(
                     metric_code=metric.metric_code,
                     metric_name=metric.metric_name,
                     unit=metric.unit,
-                    points=[self._series_point(record) for record in records],
+                    points=points,
+                    target_band=target_band,
                 )
             )
         return PlotSeriesResponse(plot=plot, series=series)
@@ -282,12 +348,22 @@ class MvpDataStore:
             )
             for index, (plot, record) in enumerate(rows)
         ]
+        values = [float(item.value) for item in items if item.value is not None]
+        scale_hint = None
+        if values:
+            low, high = min(values), max(values)
+            padding = max((high - low) * 0.15, abs(high) * 0.02, 10 ** -metric.precision)
+            scale_hint = ScaleHint(
+                min=round(low - padding, metric.precision),
+                max=round(high + padding, metric.precision),
+            )
         return MetricCompareResponse(
             metric_code=metric.metric_code,
             metric_name=metric.metric_name,
             observed_at=observed_at,
             items=items,
             total=len(items),
+            scale_hint=scale_hint,
         )
 
     def get_warnings(self, query: AnalysisQuery) -> WarningsResponse:
@@ -434,6 +510,8 @@ class MvpDataStore:
         return SeriesPoint(
             observed_at=record.observed_at,
             value=record.value,
+            value_min=record.value_min,
+            value_max=record.value_max,
             quality_flag=record.quality_flag,
             batch_id=record.batch_id,
             data_source_id=record.data_source_id,

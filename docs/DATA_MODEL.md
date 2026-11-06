@@ -28,7 +28,7 @@
 | `GrowthStageRecord`、`FarmEvent` | 已实现 |
 | `ReminderRule`、`Reminder`、`ReminderEvidence` | 已实现（WP2）；`Reminder` 比下文多一个 `affected_plot_ids`，用于场景级提醒（如冷害）列出受影响地块 |
 
-生育期、农事事件、设备、提醒尚未通过 API 暴露（WP3）。`DatabaseDataStore` 暂按日聚合结构读取旧表。
+WP3 已通过 API 开放设备、气象、生育期、时间轴、农事事件和提醒，见 `docs/API.md`。`DatabaseDataStore` 暂按日聚合结构读取旧表。
 
 ## v2 目标
 

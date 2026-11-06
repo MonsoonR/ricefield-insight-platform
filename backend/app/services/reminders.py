@@ -26,6 +26,17 @@ def build_default_reminders() -> tuple[Reminder, ...]:
     return tuple(build_reminders(build_mock_bundle()))
 
 
+@lru_cache(maxsize=1)
+def default_context() -> "_Context":
+    return _Context(build_mock_bundle())
+
+
+def water_target_band(plot_code: str, day: date) -> tuple[str, float, float]:
+    """规则引擎使用的田面水位目标区间（当日正午口径）：(目标编码, 下限, 上限)。"""
+    target, _, low, high = default_context().band(plot_code, datetime.combine(day, time(12, 0), tzinfo=config.TZ))
+    return target, low, high
+
+
 def reminders_active_on(reminders: Iterable[Reminder], day: date) -> list[Reminder]:
     """该日任一时刻处于未解除状态的提醒（用于历史回放）。"""
     start = datetime.combine(day, time(0, 0), tzinfo=config.TZ)

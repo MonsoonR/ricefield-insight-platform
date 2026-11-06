@@ -1,140 +1,124 @@
 # API 文档
 
-> 2026-11-06 纠偏：本文分"当前已实现"和"v2 规划（未实现）"两部分。规划接口在实现时可调整字段细节，但调整必须先改本文档。
+> 2026-11-06 WP3 后版本：v2 接口已实现。调整字段前先改本文档，并同步 `frontend/src/types/api.ts` 与后端测试（`backend/tests/test_mvp_api.py`、`test_api_v2.py`）。
 
 ## 设计原则
 
 - API 主线是"数字孪生场景查询"，不提供 Excel 导入、导入报告或后端文件导出接口。
 - 所有接口默认使用当前场景 `demo-ricefield-2025`，支持可选 `scenario_id` 校验。
 - 时间统一 ISO 8601，带 `+08:00` 时区；仅日期的参数用 `YYYY-MM-DD`。
-- 原始读数以长表保存，按日聚合由接口按指标字典的 `aggregation` 计算。
-- 不存在的场景、地块、设备或指标返回 404，使用中文错误：`{"detail": "未找到场景：not-found"}`。
+- 原始读数以长表保存；按日聚合由接口按指标字典的 `aggregation` 计算；气象指标在每个地块上返回同一组日值。
+- 涉及"某一天状态"的接口接受日期参数用于历史回放；未传时用场景默认日期 2025-07-22。
+- 不存在的场景、地块、设备、提醒或指标返回 404，使用中文错误：`{"detail": "未找到场景：not-found"}`。
+- v2 新增接口目前只支持 Mock 数据后端；`APP_DATA_BACKEND=postgres` 时返回 501（阶段 B 补齐）。
 
-## 当前已实现（2026-11-06）
+已移除且不恢复：`/api/imports`、`/api/imports/{id}/report`、`/api/export/report`。报告导出在前端完成（浏览器打印、ECharts 导出图片）。
+
+## 接口总览
 
 | 接口 | 用途 |
 |---|---|
 | `GET /api/health` | 健康检查 |
-| `GET /api/scenarios` | 场景列表 |
-| `GET /api/scenarios/current` | 当前场景 |
-| `GET /api/scenarios/{scenario_id}` | 场景详情 |
-| `GET /api/scenarios/{scenario_id}/overview` | 驾驶舱统计：场景、统计卡、健康分、默认指标与日期、质量计数、区域状态 |
-| `GET /api/metrics` | 指标字典 |
-| `GET /api/plots` | 地块列表 |
-| `GET /api/dates` | 可用观测日期 |
-| `GET /api/map/layers?metric_code&observed_at` | GeoJSON 图层；feature 属性含 `plot_id`、`plot_code`、`plot_name`、`region`、`metric_code`、`value`、`unit`、`observed_at`、`quality_flag`、`fill_color`、`batch_id`、`data_source_id` |
-| `GET /api/plots/{plot_id}/summary` | 地块摘要 |
-| `GET /api/plots/{plot_id}/series` | 地块趋势（按日） |
+| `GET /api/scenarios`、`/scenarios/current`、`/scenarios/{id}` | 场景；含 `default_date`、`crop`、`data_mode = mock` |
+| `GET /api/scenarios/{id}/overview?date` | 驾驶舱：统计卡、质量计数、区域状态 + 回放状态 |
+| `GET /api/scenarios/{id}/timeline?start_date&end_date&plot_id` | 时间轴：生育期分段、农事事件、每日活跃提醒数 |
+| `GET /api/metrics` | 指标字典（含层级、优先级、频率、聚合方式、分阶段目标） |
+| `GET /api/plots` | 地块列表（含面积、品种、插秧日期、设备） |
+| `GET /api/dates?metric_code&plot_id` | 可用观测日期 |
+| `GET /api/map/layers?metric_code&observed_at&region` | GeoJSON 图层 + 连续色阶图例 |
+| `GET /api/plots/{id}/summary?date` | 地块摘要 + 生育期 |
+| `GET /api/plots/{id}/series?metric_code&start_date&end_date&granularity` | 地块趋势（日 / 小时），水位带目标区间 |
+| `GET /api/plots/{id}/growth-stages` | 生育期记录、有效积温曲线、预计抽穗 / 成熟 |
+| `GET /api/devices?date`、`/devices/{device_id}?date` | 设备状态 |
+| `GET /api/weather/series?start_date&end_date&granularity` | 气象站气温、湿度、降水 |
+| `GET /api/farm-events?plot_id&event_type&start_date&end_date` | 农事事件 |
+| `GET /api/reminders?date&category&level&plot_id&status&start_date&end_date` | 智能提醒 |
+| `GET /api/reminders/rules` | 提醒规则清单 |
+| `GET /api/reminders/{reminder_id}` | 提醒详情 + 证据读数 |
+| `GET /api/analysis/metric-compare?metric_code&observed_at&region` | 当日地块排行 + 坐标轴建议 |
+| `GET /api/analysis/trend-compare?metric_code&start_date&end_date&plot_ids&granularity` | 多地块趋势对比 |
+| `GET /api/analysis/warnings` | 数据质量问题（兼容旧页面；新页面用 `/reminders?category=data_quality`） |
 | `GET /api/analysis/correlation` | 占位接口 |
-| `GET /api/analysis/metric-compare?metric_code&observed_at` | 按指标值排序的地块列表 |
-| `GET /api/analysis/warnings` | 缺失、异常预警列表 |
 
-已移除且不恢复：`/api/imports`、`/api/imports/{id}/report`、`/api/export/report`。报告导出在前端完成（浏览器打印、ECharts 导出图片）。
+## 关键字段
 
-2026-11-06 WP1 后的变化（接口路径不变）：
+### 驾驶舱 `/overview?date=2025-07-22`
 
-- 数据来自 Mock v2：季节 2025-05-20 至 2025-09-30（134 天）、18 个指标；`maturity_prediction` 返回 404。
-- 场景增加 `default_date`（2025-07-22）、`crop`，`data_mode` 为 `mock`。
-- `/overview` 的 `default_metric_code` 为 `water_level`，`default_observed_at` 为场景默认日期；"预警数量"统计卡当前为数据质量问题数（6）；`quality_counts` 增加 `drift`。
-- `/metrics` 每项增加 `level`、`priority`、`frequency`、`aggregation`、`stage_ranges`。
-- `/plots` 每项增加 `area_mu`、`variety_name`、`transplant_date`、`device_ids`、`management_note`。
-- 地图图层、地块摘要、趋势、指标对比均返回**按日聚合值**；气象指标在每个地块上返回相同的日值。`/analysis/metric-compare` 未传日期时默认场景默认日期。
-- `quality_flag` 与 `warning_type` 增加 `drift`（漂移）；`/analysis/warnings` 返回 6 条合并后的质量问题（A03 离线 4 条、B01 毛刺 1 条、B04 漂移 1 条）。
-
-当前限制：`fill_color` 仍由质量标记决定，不随数值变化；小时读数、设备、生育期、农事事件尚无接口（WP3）。
-
-## v2 规划（未实现）
-
-### 修改现有接口
-
-**`GET /api/scenarios/{scenario_id}/overview`** 增加：
+在原有 `scenario`、`stat_cards`、`health_score`、`default_metric_code`（`water_level`）、`default_observed_at`、`quality_counts`、`region_status` 之外增加：
 
 ```json
 {
   "data_mode": "mock",
   "season": {"start": "2025-05-20", "end": "2025-09-30", "crop": "寒地单季粳稻（模拟）"},
   "default_date": "2025-07-22",
-  "default_metric_code": "water_level",
+  "as_of_date": "2025-07-22",
   "baseline_stage": {"stage_code": "jointing_booting", "stage_name": "拔节孕穗期"},
   "device_summary": {"total": 9, "online": 9, "offline": 0},
-  "reminder_summary": {"open": 4, "by_level": {"info": 1, "attention": 2, "warning": 1, "critical": 0}}
+  "reminder_summary": {"open": 4, "by_level": {"warning": 2, "attention": 2}, "by_category": {"water": 2, "environment": 1, "growth_stage": 1}}
 }
 ```
 
-`default_date`、`baseline_stage`、`device_summary`、`reminder_summary` 接受 `date` 参数，返回该日状态，用于历史回放。
+设备状态取该日 23:00；提醒取该日任一时刻未解除的。"预警数量"统计卡仍为数据质量问题数，保持旧页面兼容。
 
-**`GET /api/metrics`**：每个指标增加 `level`、`priority`、`frequency`、`aggregation`、`color_scale`、`stage_ranges`。
+### 地图图层 `/map/layers`
 
-**`GET /api/plots`** 与 **`GET /api/plots/{plot_id}/summary`**：增加 `area_mu`、`variety_name`、`transplant_date`、`device_ids`、`current_stage`（按 `date` 参数）、`expected_heading_date`、`expected_maturity_date`。前端不得再写死这些字段。
+- `fill_color` 按指标 `color_scale` 连续插值；色阶范围取整季数据（田面水位固定 −20 至 15 cm，0 cm 为中性色），保证回放时颜色可比。无值为 `#CFD6D1`。质量标记由前端用描边表达。
+- feature 属性另含 `value_min`、`value_max`、`stage_code`、`stage_name`、`open_reminder_count`、`max_reminder_level`（按 `observed_at` 当日；未传时按默认日期）。
+- `legend`：`type = continuous`、`min`、`max`、`color_stops: [[数值, 颜色], ...]`、`no_data_color`。
 
-**`GET /api/map/layers?metric_code&date`**：
+### 地块摘要 `/plots/{id}/summary?date`
 
-- `value` 为该日聚合值，另给 `value_min`、`value_max`（小时指标）。
-- `fill_color` 改为由连续色阶计算；`quality_flag` 只影响描边。
-- 增加 `stage_code`、`open_reminder_count`、`max_reminder_level`。
-- 图层增加 `legend`：
+传 `date` 时，最新观测只取截至该日的数据。另含 `as_of_date`、`current_stage`、`current_stage_name`、`expected_heading_date`、`expected_maturity_date`。
 
-```json
-{"type": "continuous", "metric_code": "water_level", "unit": "cm", "min": -20, "max": 15,
- "color_stops": [[-20, "#8a6a3f"], [0, "#e8e4d4"], [15, "#2b7fb8"]], "no_data_color": "#cfd6d1"}
-```
+### 趋势 `/plots/{id}/series`
 
-**`GET /api/plots/{plot_id}/series?metric_code&start&end&granularity=day|hour`**：
+- `granularity=day`（默认）：点位含 `value`、`value_min`、`value_max`。
+- `granularity=hour`：小时指标返回原始读数，点位含 `observed_time`；日频指标仍按日返回。
+- 田面水位返回 `target_band: [{date, target_code, target_name, min, max}]`，口径与提醒规则一致（分阶段目标 + 晒田 / 断水 / 深水护胎农事记录）。
 
-- 点位：`{t, value, min, max, quality_flag}`。
-- `water_level` 额外返回 `target_band`：按日的阶段目标区间，用于画目标带。
-- 场景级指标（气象）请求时返回气象站数据。
+### 指标对比 `/analysis/metric-compare`
 
-**`GET /api/analysis/metric-compare`**：增加 `date` 与 `granularity`；返回结果增加 `scale_hint`（建议的坐标轴范围，避免柱状图从 0 开始导致看不出差异）。
+另含 `scale_hint: {min, max}`：数据范围外扩 15%，前端排行图用它设坐标轴，避免从 0 开始导致柱子一样高。
 
-### 新增接口
-
-| 接口 | 用途 |
-|---|---|
-| `GET /api/devices?date` | 设备列表及该时刻状态、点位、电量、信号、最近上报 |
-| `GET /api/devices/{device_id}` | 单个设备详情与近期上报统计 |
-| `GET /api/weather/series?start&end&granularity` | 气象站气温、湿度、降水 |
-| `GET /api/plots/{plot_id}/growth-stages` | 地块生育期记录、有效积温曲线、预计抽穗与成熟日期 |
-| `GET /api/scenarios/{scenario_id}/timeline?start&end` | 时间轴数据：基准生育期分段、农事事件、每日提醒数量 |
-| `GET /api/farm-events?plot_id&start&end&event_type` | 农事事件 |
-| `GET /api/reminders?category&level&plot_id&start&end&status&date` | 智能提醒列表；`date` 表示"截至该日仍未解除" |
-| `GET /api/reminders/{reminder_id}` | 提醒详情，含 `evidence` 引用的读数 |
-| `GET /api/reminders/rules` | 规则清单（编码、条件、阈值、级别、依据），供系统说明和提示气泡使用 |
-| `GET /api/analysis/trend-compare?metric_code&start&end&plot_ids&granularity` | 多地块趋势叠加对比 |
-
-`GET /api/analysis/warnings` 保留兼容，实施 v2 后由 `GET /api/reminders?category=data_quality` 替代，前端迁移完成后删除。
-
-**提醒条目示例**：
+### 提醒 `/reminders`
 
 ```json
 {
-  "reminder_id": "rem-A02-W01-20250719T0600",
+  "reminder_id": "rem-A02-W01-20250721T2300",
   "rule_code": "W01",
   "category": "water",
   "level": "warning",
   "plot_id": "demo-ricefield-2025-A02",
+  "plot_code": "A02",
+  "affected_plot_ids": ["demo-ricefield-2025-A02"],
   "device_id": "demo-ricefield-2025-FN-A02",
   "stage_code": "jointing_booting",
   "metric_code": "water_level",
-  "triggered_at": "2025-07-19T06:00:00+08:00",
-  "resolved_at": null,
-  "observed_value": 0.6,
+  "triggered_at": "2025-07-21T23:00:00+08:00",
+  "resolved_at": "2025-07-22T08:00:00+08:00",
+  "observed_value": 0.9,
   "threshold": "≥ 2 cm（拔节孕穗期下限）",
   "title": "A02 水位低于拔节孕穗期下限",
-  "message": "A02 田面水位已连续 9 小时低于 2 cm，当前 0.6 cm。",
+  "message": "A02 田面水位连续 14 小时低于 2 cm，最低 0.9 cm。",
   "suggestion": "检查进水口与田埂渗漏，适时复水。需结合田间实际确认。",
-  "evidence": {"observation_ids": ["..."], "batch_id": "...", "data_source_id": "source-mock-field-node"}
+  "evidence": {"observation_ids": ["..."], "batch_id": "...", "data_source_id": "source-mock-field-node", "issue_id": null}
 }
 ```
 
-### P1 加分接口
+（数值为示例。）列表另含 `by_category`、`by_level`，按触发时间倒序。`date` 表示该日活跃；`status=open|resolved` 以该日 23:00 为参照。环境类提醒 `plot_id` 为空，受影响地块见 `affected_plot_ids`。详情接口返回规则定义与 `evidence_readings`（读数时间、值、质量标记）。
+
+### 时间轴 `/scenarios/{id}/timeline`
+
+返回对照田 A01 的生育期分段 `baseline_stages`、指定地块的 `plot_stages`、`events`（不传 `plot_id` 时去掉日常复水 / 排水，只留关键农事；传 `plot_id` 时返回该地块全部事件 + 场景级事件）、`reminder_counts`（每日活跃提醒数及级别分布）。
+
+## P1 加分接口（未实现）
 
 | 接口 | 用途 |
 |---|---|
 | `GET /api/realtime/latest?since` | 模拟实时模式：按演示时钟返回新读数，前端轮询 |
 | `GET /api/analysis/irrigation-scenarios` | 情景推演：同一气象下"常规淹灌"与"干湿交替"的模拟用水量与水位过程对比 |
 
-### 阶段 B（需单独确认）
+## 阶段 B（需单独确认）
 
 | 接口 | 用途 |
 |---|---|
