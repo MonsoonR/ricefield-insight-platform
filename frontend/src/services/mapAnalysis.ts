@@ -23,6 +23,12 @@ export interface MapFeatureProperties {
   observed_at?: string | null;
   quality_flag?: MapQualityFlag | null;
   fill_color?: string | null;
+  value_min?: number | null;
+  value_max?: number | null;
+  stage_code?: string | null;
+  stage_name?: string | null;
+  open_reminder_count?: number;
+  max_reminder_level?: 'info' | 'attention' | 'warning' | 'critical' | null;
 }
 
 export interface MapFeature {
@@ -182,11 +188,11 @@ export function resolvePlotVisualStyle(properties: MapFeatureProperties): PlotVi
   }
 
   if (visualStatus === 'abnormal') {
+    // 填充色只表达数值（后端色阶），质量问题由描边表达。
     return {
-      fillColor: (qualityFlag === 'outlier' || qualityFlag === 'drift') && properties.fill_color
-        ? properties.fill_color
-        : DEFAULT_ERROR_FILL,
-      fillOpacity: 0.66,
+      fillColor: properties.fill_color
+        ?? ((qualityFlag === 'outlier' || qualityFlag === 'drift') ? DEFAULT_ERROR_FILL : DEFAULT_NORMAL_FILL),
+      fillOpacity: 0.7,
       outlineColor: ABNORMAL_OUTLINE,
       outlineWidth: 3,
       dashedOutline: false,
@@ -197,7 +203,7 @@ export function resolvePlotVisualStyle(properties: MapFeatureProperties): PlotVi
 
   return {
     fillColor: properties.fill_color ?? DEFAULT_NORMAL_FILL,
-    fillOpacity: 0.56,
+    fillOpacity: 0.7,
     outlineColor: NORMAL_OUTLINE,
     outlineWidth: 1.6,
     dashedOutline: false,

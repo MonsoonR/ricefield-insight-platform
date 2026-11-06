@@ -34,12 +34,15 @@
   --rf-primary-darker: #173e2a;
   --rf-primary-soft: #edf4ef;
   --rf-primary-line: #bfe6ce;
-  --rf-teal: #0c9488;
+  --rf-teal: #1f9d8b;
   --rf-surface-soft: #f8faf8;
-  --rf-accent-cyan: #0c9488;
-  --rf-teal-soft: #e0f6f3;
-  --rf-rice-gold: #d6a12a;
-  --rf-rice-gold-soft: #fff4d7;
+  --rf-accent-cyan: #1f9d8b;
+  --rf-teal-soft: #e0f4f0;
+  --rf-rice-gold: #c99a2e;
+  --rf-rice-gold-soft: #fbf5e6;
+  --rf-water: #2b7fb8;
+  --rf-water-soft: #eaf3f9;
+  --rf-water-line: #bcd9ec;
   --rf-success: #099250;
   --rf-success-soft: #e7f8ef;
   --rf-warning: #dc8a00;
@@ -61,6 +64,9 @@
   --rf-status-empty: #6b7280;
   --rf-status-empty-bg: #f1f5f3;
   --rf-status-empty-line: #e8eef0;
+  --rf-status-info: #2b7fb8;
+  --rf-status-info-bg: #eaf3f9;
+  --rf-status-info-line: #bcd9ec;
   --rf-info: #2563eb;
   --rf-info-soft: #eef4ff;
   --rf-purple: #7c3aed;
@@ -68,8 +74,8 @@
   --rf-cyan: #06a8c2;
   --rf-cyan-soft: #e8f9fc;
   --rf-text: #263c32;
-  --rf-text-muted: #68796f;
-  --rf-text-soft: #7d8d83;
+  --rf-text-muted: #566760;
+  --rf-text-soft: #6b7b72;
   --rf-bg: #f5f7f5;
   --rf-bg-subtle: #f8faf8;
   --rf-bg-soft: #f6f9f7;
@@ -79,17 +85,19 @@
   --rf-border: #dce5df;
   --rf-border-soft: #e4eae5;
   --rf-border-overlay: #dce5df;
-  --rf-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --rf-shadow-soft: none;
-  --rf-shadow: none;
-  --rf-shadow-overlay: 0 4px 16px rgba(26,52,38,0.08);
+  --rf-shadow-xs: 0 1px 2px rgba(20, 48, 36, 0.04);
+  --rf-shadow-soft: 0 1px 2px rgba(20, 48, 36, 0.04), 0 2px 8px rgba(20, 48, 36, 0.06);
+  --rf-shadow: 0 1px 2px rgba(20, 48, 36, 0.04), 0 2px 8px rgba(20, 48, 36, 0.06);
+  --rf-shadow-overlay: 0 8px 24px rgba(20, 48, 36, 0.12);
   --rf-radius: 8px;
-  --rf-radius-lg: 8px;
-  --rf-radius-xl: 8px;
-  --rf-radius-2xl: 8px;
-  --rf-radius-3xl: 8px;
+  --rf-radius-lg: 12px;
+  --rf-radius-xl: 12px;
+  --rf-radius-2xl: 12px;
+  --rf-radius-3xl: 14px;
+  --rf-radius-map: 14px;
+  --rf-radius-tag: 6px;
   --rf-header-height: 56px;
-  --rf-sidebar-width: 184px;
+  --rf-sidebar-width: 200px;
   --rf-page-gutter: 14px;
   --rf-control-height: 40px;
   color: var(--rf-text);
@@ -154,7 +162,7 @@ body {
   border: 1px solid var(--rf-border-overlay);
   border-radius: var(--rf-radius-2xl);
   background: var(--rf-surface);
-  box-shadow: var(--rf-shadow-xs);
+  box-shadow: var(--rf-shadow-soft);
 }
 
 .panel--raised {

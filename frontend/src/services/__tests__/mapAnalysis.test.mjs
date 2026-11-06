@@ -29,7 +29,7 @@ assert.deepEqual(mapAnalysis.resolvePlotVisualStyle({
   value: 42.6,
 }), {
   fillColor: '#52C41A',
-  fillOpacity: 0.56,
+  fillOpacity: 0.7,
   outlineColor: '#237804',
   outlineWidth: 1.6,
   dashedOutline: false,
@@ -57,7 +57,7 @@ assert.deepEqual(mapAnalysis.resolvePlotVisualStyle({
   value: 99,
 }), {
   fillColor: '#FA8C16',
-  fillOpacity: 0.66,
+  fillOpacity: 0.7,
   outlineColor: '#CF1322',
   outlineWidth: 3,
   dashedOutline: false,
@@ -71,7 +71,7 @@ assert.deepEqual(mapAnalysis.resolvePlotVisualStyle({
   value: null,
 }), {
   fillColor: '#D4380D',
-  fillOpacity: 0.66,
+  fillOpacity: 0.7,
   outlineColor: '#CF1322',
   outlineWidth: 3,
   dashedOutline: false,
@@ -100,8 +100,8 @@ assert.deepEqual(mapAnalysis.resolvePlotVisualStyle({
   status: 'duplicate',
   value: 18,
 }), {
-  fillColor: '#D4380D',
-  fillOpacity: 0.66,
+  fillColor: '#52C41A', // 填充色只看数值，异常由描边表达
+  fillOpacity: 0.7,
   outlineColor: '#CF1322',
   outlineWidth: 3,
   dashedOutline: false,

@@ -25,7 +25,9 @@
 
 ## 设计参数
 
-| 项目 | 当前值 | v2 目标 |
+2026-11-06 WP4 已把下表 v2 目标落到 `global.css` 与 `tailwind.config.js`（新增 `--rf-water*`、`--rf-status-info*`、`--rf-radius-map`、`--rf-radius-tag`，卡片阴影 `--rf-shadow-soft`），"当前值"列保留作对照。
+
+| 项目 | 改造前 | v2（已实现） |
 |---|---|---|
 | 主色 / 悬停 | `#247452` / `#1d6345` | 保持 |
 | 辅助主色（青绿） | 无 | `#1f9d8b` |

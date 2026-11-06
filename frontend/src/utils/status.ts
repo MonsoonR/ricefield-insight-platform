@@ -79,6 +79,37 @@ export function statusMetaFromQuality(value?: string | null): StatusMeta {
   return statusLevelMeta[mapQualityToStatus(value)];
 }
 
+export type ReminderLevelCode = 'info' | 'attention' | 'warning' | 'critical';
+export type ReminderCategoryCode = 'water' | 'environment' | 'growth_stage' | 'device' | 'data_quality';
+
+/** 智能提醒级别：提示用水体蓝，其余沿用状态色。 */
+export const reminderLevelMeta: Record<ReminderLevelCode, StatusMeta> = {
+  info: {
+    level: 'normal',
+    label: '提示',
+    color: 'var(--rf-status-info)',
+    background: 'var(--rf-status-info-bg)',
+    border: 'var(--rf-status-info-line)',
+  },
+  attention: { ...statusLevelMeta.watch },
+  warning: { ...statusLevelMeta.warning },
+  critical: { ...statusLevelMeta.critical },
+};
+
+export const reminderLevelOrder: Record<ReminderLevelCode, number> = { info: 0, attention: 1, warning: 2, critical: 3 };
+
+export const reminderCategoryLabel: Record<ReminderCategoryCode, string> = {
+  water: '水分',
+  environment: '环境',
+  growth_stage: '生育期',
+  device: '设备',
+  data_quality: '数据质量',
+};
+
+export function reminderMeta(level?: string | null): StatusMeta {
+  return reminderLevelMeta[(level ?? 'info') as ReminderLevelCode] ?? reminderLevelMeta.info;
+}
+
 export const qualityStatusMeta: Record<QualityStatus, { color: string; label: string }> = {
   normal: { color: 'success', label: '正常' },
   abnormal: { color: 'error', label: '预警' },

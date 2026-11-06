@@ -13,15 +13,28 @@
         <slot name="filters" />
       </div>
       <div class="map-panel__tools map-panel__tools--left">
-        <button type="button" title="定位选中地块" @click="locateSelectedPlot">
+        <button type="button" title="定位选中地块" aria-label="定位选中地块" @click="locateSelectedPlot">
           <AimOutlined />
         </button>
-        <button type="button" title="图层透明度" @click="toggleAlpha">
+        <button
+          type="button"
+          title="图层"
+          aria-label="图层开关"
+          :aria-expanded="layerPanelOpen"
+          :class="{ 'is-active': layerPanelOpen }"
+          @click="layerPanelOpen = !layerPanelOpen"
+        >
           <AppstoreOutlined />
         </button>
-        <button type="button" title="回到默认视角" @click="zoomHome">
+        <button type="button" title="回到默认视角" aria-label="回到默认视角" @click="zoomHome">
           <HomeOutlined />
         </button>
+      </div>
+      <div v-if="layerPanelOpen" class="map-panel__layers" role="group" aria-label="图层开关">
+        <label v-for="item in layerOptions" :key="item.key">
+          <input v-model="layerState[item.key]" type="checkbox">
+          <span>{{ item.label }}</span>
+        </label>
       </div>
       <div class="map-panel__tools map-panel__tools--right">
         <button type="button" title="放大" @click="zoomIn">
@@ -38,6 +51,19 @@
       <div v-if="empty" class="map-panel__empty">暂无可展示地块</div>
       <div v-if="$slots.legend" class="map-panel__legend">
         <slot name="legend" />
+      </div>
+      <div v-else-if="legend?.color_stops?.length" class="map-panel__legend">
+        <ColorRampLegend
+          :title="legendTitle || '当前指标'"
+          :unit="legend.unit"
+          :stops="legend.color_stops"
+          :no-data-color="legend.no_data_color"
+          compact
+        />
+      </div>
+      <div v-if="scaleBar && layerState.scale" class="map-panel__scale" aria-hidden="true">
+        <span class="map-panel__scale-bar" :style="{ width: `${scaleBar.width}px` }" />
+        <span>{{ scaleBar.label }}</span>
       </div>
     </div>
   </section>
@@ -74,14 +100,18 @@ import {
   type Entity,
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 
+import ColorRampLegend from '@/components/base/ColorRampLegend.vue';
 import {
   resolvePlotVisualStatus,
   resolvePlotVisualStyle,
   type MapFeatureCollection,
   type MapFeatureProperties,
 } from '@/services/mapAnalysis';
+import { niceScaleBar, type ScaleBarSpec } from '@/services/mapOverlays';
+import type { Device, MapLegend } from '@/types/api';
+import { reminderMeta } from '@/utils/status';
 
 const props = withDefaults(
   defineProps<{
@@ -95,6 +125,10 @@ const props = withDefaults(
     showWarnings?: boolean;
     showRegionBoundary?: boolean;
     tightView?: boolean;
+    devices?: Device[];
+    legend?: MapLegend | null;
+    legendTitle?: string;
+    valueUnit?: string | null;
   }>(),
   {
     title: '',
@@ -106,6 +140,10 @@ const props = withDefaults(
     showWarnings: true,
     showRegionBoundary: false,
     tightView: false,
+    devices: () => [],
+    legend: null,
+    legendTitle: '',
+    valueUnit: null,
   },
 );
 
@@ -118,14 +156,43 @@ const containerRef = ref<HTMLDivElement>();
 const viewer = shallowRef<Viewer>();
 const dataSource = shallowRef<GeoJsonDataSource>();
 const imageryError = ref('');
-const polygonAlpha = ref(0.74);
+const polygonAlpha = computed(() => (layerState.translucent ? 0.6 : 1));
 const outlineEntities: Entity[] = [];
 const labelEntities: Entity[] = [];
 const regionBoundaryEntities: Entity[] = [];
+const deviceEntities: Entity[] = [];
 let clickHandler: ScreenSpaceEventHandler | undefined;
 let renderRequestId = 0;
 let resizeObserver: ResizeObserver | undefined;
 let resizeFrameId = 0;
+let removeCameraListener: (() => void) | undefined;
+
+type LayerKey = 'boundaries' | 'metric' | 'devices' | 'reminders' | 'regions' | 'scale' | 'translucent';
+const layerPanelOpen = ref(false);
+const layerState = reactive<Record<LayerKey, boolean>>({
+  boundaries: true,
+  metric: true,
+  devices: true,
+  reminders: true,
+  regions: false,
+  scale: true,
+  translucent: false,
+});
+const layerOptions: Array<{ key: LayerKey; label: string }> = [
+  { key: 'boundaries', label: '地块边界' },
+  { key: 'metric', label: '指标着色' },
+  { key: 'devices', label: '设备点位' },
+  { key: 'reminders', label: '提醒高亮' },
+  { key: 'regions', label: '区域边界' },
+  { key: 'scale', label: '比例尺' },
+  { key: 'translucent', label: '半透明' },
+];
+const scaleBar = ref<ScaleBarSpec | null>(null);
+
+const showBoundaryLayer = computed(() => props.showBoundaries && layerState.boundaries);
+const showMetricColor = computed(() => props.showMetricLayer && layerState.metric);
+const showReminderLayer = computed(() => props.showWarnings && layerState.reminders);
+const showRegionLayer = computed(() => props.showRegionBoundary || layerState.regions);
 
 const featureCount = computed(() => props.featureCollection.features.length);
 const empty = computed(() => !props.loading && featureCount.value === 0);
@@ -156,13 +223,18 @@ onMounted(async () => {
     timeline: false,
   });
 
-  viewer.value.scene.globe.baseColor = Color.fromCssColorString('#1e3a2b');
+  // 底图失败时显示浅色兜底，而不是黑屏 / 深色。
+  viewer.value.scene.globe.baseColor = Color.fromCssColorString('#DCE5DF');
+  viewer.value.scene.backgroundColor = Color.fromCssColorString('#EEF2EF');
   viewer.value.scene.screenSpaceCameraController.enableTilt = false;
   viewer.value.scene.screenSpaceCameraController.enableRotate = true;
+  viewer.value.camera.percentageChanged = 0.05;
+  removeCameraListener = viewer.value.camera.changed.addEventListener(updateScaleBar);
   resizeObserver = new ResizeObserver(() => {
     scheduleViewerResize();
   });
   resizeObserver.observe(containerRef.value);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
 
   await setupImageryLayer();
   scheduleViewerResize();
@@ -177,6 +249,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   renderRequestId += 1;
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  removeCameraListener?.();
+  removeCameraListener = undefined;
+  clearDevices();
   resizeObserver?.disconnect();
   resizeObserver = undefined;
   if (resizeFrameId) {
@@ -208,16 +284,51 @@ watch(
 watch(
   () => [
     props.selectedPlotId,
-    props.showBoundaries,
-    props.showMetricLayer,
-    props.showWarnings,
-    props.showRegionBoundary,
+    showBoundaryLayer.value,
+    showMetricColor.value,
+    showReminderLayer.value,
+    showRegionLayer.value,
+    polygonAlpha.value,
   ],
   () => {
     applyEntityStyles();
     renderMapOverlays();
   },
 );
+
+watch(
+  () => [props.devices, layerState.devices],
+  () => {
+    renderDevices();
+  },
+  { deep: true },
+);
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    scheduleViewerResize();
+    viewer.value?.scene.requestRender();
+  }
+}
+
+function updateScaleBar() {
+  const currentViewer = viewer.value;
+  if (!currentViewer || currentViewer.isDestroyed()) {
+    scaleBar.value = null;
+    return;
+  }
+  const canvas = currentViewer.scene.canvas;
+  const y = canvas.clientHeight - 30;
+  const x = canvas.clientWidth - 140;
+  const ellipsoid = currentViewer.scene.globe.ellipsoid;
+  const left = currentViewer.camera.pickEllipsoid(new Cartesian2(x, y), ellipsoid);
+  const right = currentViewer.camera.pickEllipsoid(new Cartesian2(x + 100, y), ellipsoid);
+  if (!left || !right) {
+    scaleBar.value = null;
+    return;
+  }
+  scaleBar.value = niceScaleBar(Cartesian3.distance(left, right) / 100, 110);
+}
 
 async function setupImageryLayer() {
   if (!viewer.value || viewer.value.isDestroyed()) {
@@ -270,7 +381,9 @@ async function renderGeoJson() {
     scheduleViewerResize();
     applyEntityStyles();
     renderMapOverlays();
+    renderDevices();
     await zoomToDataSource(nextDataSource);
+    updateScaleBar();
   } catch {
     imageryError.value = '地块图层加载失败，请检查 /api/map/layers 返回的 GeoJSON 结构。';
   }
@@ -292,11 +405,11 @@ function applyEntityStyles() {
     const style = resolvePlotVisualStyle(properties);
     const visualStatus = resolvePlotVisualStatus(properties);
     const isSelected = properties.plot_id === props.selectedPlotId;
-    const warningMuted = visualStatus === 'abnormal' && !props.showWarnings;
-    const baseAlpha = props.showMetricLayer ? style.fillOpacity : 0.08;
+    const warningMuted = visualStatus === 'abnormal' && !showReminderLayer.value;
+    const baseAlpha = showMetricColor.value ? style.fillOpacity : 0.08;
     const alpha = warningMuted
       ? 0.16
-      : Math.min(Math.max(baseAlpha * polygonAlpha.value + (isSelected ? 0.18 : 0), 0.08), 0.66);
+      : Math.min(Math.max(baseAlpha * polygonAlpha.value + (isSelected ? 0.12 : 0), 0.08), 0.85);
 
     polygon.material = new ColorMaterialProperty(
       Color.fromCssColorString(warningMuted ? '#d1d5db' : style.fillColor).withAlpha(alpha),
@@ -318,7 +431,7 @@ function renderOutlines() {
 
   clearOutlines();
 
-  if (!props.showBoundaries) {
+  if (!showBoundaryLayer.value) {
     return;
   }
 
@@ -326,20 +439,24 @@ function renderOutlines() {
     const style = resolvePlotVisualStyle(feature.properties);
     const isSelected = feature.properties.plot_id === props.selectedPlotId;
     const visualStatus = resolvePlotVisualStatus(feature.properties);
-    const warningMuted = visualStatus === 'abnormal' && !props.showWarnings;
+    const warningMuted = visualStatus === 'abnormal' && !showReminderLayer.value;
+    const reminderLevel = showReminderLayer.value ? feature.properties.max_reminder_level : null;
+    const reminderAlert = reminderLevel === 'warning' || reminderLevel === 'critical';
+    const reminderColor = reminderAlert ? resolveCssColor(reminderMeta(reminderLevel).color) : undefined;
     const rings = getOuterRings(feature.geometry);
 
     rings.forEach((ring) => {
       const positions = Cartesian3.fromDegreesArray(ring.flatMap(([lng, lat]) => [lng, lat]));
-      if (isSelected || (style.pulse && !warningMuted)) {
+      if (isSelected || reminderAlert || (style.pulse && !warningMuted)) {
+        const glowColor = isSelected ? '#FFFFFF' : reminderColor ?? style.outlineColor;
         const glow = viewer.value?.entities.add({
           properties: feature.properties,
           polyline: {
             positions,
             clampToGround: new ConstantProperty(true),
-            width: isSelected ? 8 : 5,
+            width: isSelected ? 9 : 7,
             material: new ColorMaterialProperty(
-              Color.fromCssColorString(isSelected ? '#f97316' : style.outlineColor).withAlpha(0.26),
+              Color.fromCssColorString(glowColor).withAlpha(isSelected ? 0.45 : 0.35),
             ),
           },
         });
@@ -360,8 +477,9 @@ function renderOutlines() {
                 dashLength: 14,
               })
             : new ColorMaterialProperty(
-                Color.fromCssColorString(isSelected ? '#fff7ed' : warningMuted ? '#9ca3af' : style.outlineColor)
-                  .withAlpha(isSelected ? 1 : 0.92),
+                Color.fromCssColorString(
+                  isSelected ? '#FFFFFF' : warningMuted ? '#9ca3af' : reminderColor ?? style.outlineColor,
+                ).withAlpha(isSelected ? 1 : 0.92),
               ),
         },
       });
@@ -382,17 +500,22 @@ function renderPlotLabels() {
 
   props.featureCollection.features.forEach((feature) => {
     const center = getFeatureCenter(feature.geometry);
-    const label = feature.properties.plot_code || feature.properties.plot_id;
-    if (!center || !label) {
+    const code = feature.properties.plot_code || feature.properties.plot_id;
+    if (!center || !code) {
       return;
     }
+    const value = feature.properties.value;
+    const unit = props.valueUnit ?? feature.properties.unit ?? '';
+    const label = value === null || value === undefined || value === ''
+      ? `${code}\n无数据`
+      : `${code}\n${typeof value === 'number' ? Number(value.toFixed(2)) : value} ${unit}`.trim();
 
     const entity = viewer.value?.entities.add({
       properties: feature.properties,
       position: Cartesian3.fromDegrees(center[0], center[1], 8),
       label: {
-        text: String(label),
-        font: '700 15px "Microsoft YaHei", sans-serif',
+        text: label,
+        font: '700 14px "Microsoft YaHei", sans-serif',
         fillColor: Color.WHITE,
         outlineColor: Color.fromCssColorString('#10291f'),
         outlineWidth: 4,
@@ -416,7 +539,7 @@ function renderRegionBoundaries() {
 
   clearRegionBoundaries();
 
-  if (!props.showRegionBoundary) {
+  if (!showRegionLayer.value) {
     return;
   }
 
@@ -679,9 +802,59 @@ function zoomOut() {
   viewer.value?.camera.zoomOut();
 }
 
-function toggleAlpha() {
-  polygonAlpha.value = polygonAlpha.value > 0.72 ? 0.52 : 0.78;
-  applyEntityStyles();
+function renderDevices() {
+  clearDevices();
+  const currentViewer = viewer.value;
+  if (!currentViewer || currentViewer.isDestroyed() || !layerState.devices) {
+    return;
+  }
+  props.devices.forEach((device) => {
+    const offline = device.status !== 'online';
+    const isStation = device.device_type === 'weather_station';
+    const entity = currentViewer.entities.add({
+      name: device.device_name,
+      position: Cartesian3.fromDegrees(device.location.lon, device.location.lat, 10),
+      point: {
+        pixelSize: isStation ? 13 : 9,
+        color: offline
+          ? Color.fromCssColorString('#FFFFFF').withAlpha(0.4)
+          : Color.fromCssColorString(isStation ? '#C99A2E' : '#FFFFFF'),
+        outlineColor: Color.fromCssColorString(offline ? '#6B7280' : isStation ? '#7A5A12' : '#247452'),
+        outlineWidth: isStation ? 3 : 2,
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+      label: isStation || offline
+        ? {
+            text: offline ? `${device.device_code} 离线` : device.device_code,
+            font: '600 12px "Microsoft YaHei", sans-serif',
+            fillColor: Color.WHITE,
+            outlineColor: Color.fromCssColorString('#10291f'),
+            outlineWidth: 3,
+            style: LabelStyle.FILL_AND_OUTLINE,
+            pixelOffset: new Cartesian2(0, -16),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          }
+        : undefined,
+    });
+    deviceEntities.push(entity);
+  });
+}
+
+function clearDevices() {
+  if (!viewer.value || viewer.value.isDestroyed()) {
+    deviceEntities.length = 0;
+    return;
+  }
+  deviceEntities.splice(0).forEach((entity) => viewer.value?.entities.remove(entity));
+}
+
+/** 状态色是 CSS 变量，Cesium 需要具体颜色值。 */
+function resolveCssColor(value: string): string {
+  const match = /^var\((--[^)]+)\)$/.exec(value.trim());
+  if (!match || !containerRef.value) {
+    return value;
+  }
+  return getComputedStyle(containerRef.value).getPropertyValue(match[1]).trim() || '#EA580C';
 }
 </script>
 
@@ -689,9 +862,65 @@ function toggleAlpha() {
 .map-panel {
   overflow: hidden;
   border: 1px solid rgba(12, 45, 33, 0.10);
-  border-radius: 8px;
-  background: #0f2b22;
-  box-shadow: none;
+  border-radius: var(--rf-radius-map);
+  background: #dce5df;
+  box-shadow: var(--rf-shadow-soft);
+}
+
+.map-panel__layers {
+  position: absolute;
+  z-index: 3;
+  top: 16px;
+  left: 64px;
+  display: grid;
+  gap: 6px;
+  min-width: 132px;
+  padding: 10px 12px;
+  border: 1px solid var(--rf-border-soft);
+  border-radius: var(--rf-radius-lg);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--rf-shadow-overlay);
+  color: var(--rf-text);
+  font-size: 13px;
+}
+
+.map-panel__layers label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.map-panel__layers input {
+  accent-color: var(--rf-primary);
+}
+
+.map-panel__scale {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  padding: 4px 8px;
+  border-radius: var(--rf-radius);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--rf-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-panel__scale-bar {
+  display: block;
+  height: 6px;
+  border: 2px solid var(--rf-text);
+  border-top: 0;
+}
+
+.map-panel__tools button.is-active {
+  border-color: var(--rf-primary);
+  color: var(--rf-primary);
 }
 
 .map-panel__header {
@@ -787,11 +1016,6 @@ function toggleAlpha() {
 .map-panel__legend {
   bottom: 16px;
   left: 16px;
-  border-radius: 8px;
-  background: rgba(10, 28, 22, 0.74);
-  color: #fff;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
-  padding: 12px;
 }
 
 .map-panel__tools {
