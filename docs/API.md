@@ -31,7 +31,17 @@
 
 已移除且不恢复：`/api/imports`、`/api/imports/{id}/report`、`/api/export/report`。报告导出在前端完成（浏览器打印、ECharts 导出图片）。
 
-当前限制：`fill_color` 由质量标记决定，不随数值变化；`observed_at` 只有日期。
+2026-11-06 WP1 后的变化（接口路径不变）：
+
+- 数据来自 Mock v2：季节 2025-05-20 至 2025-09-30（134 天）、18 个指标；`maturity_prediction` 返回 404。
+- 场景增加 `default_date`（2025-07-20）、`crop`，`data_mode` 为 `mock`。
+- `/overview` 的 `default_metric_code` 为 `water_level`，`default_observed_at` 为场景默认日期；"预警数量"统计卡当前为数据质量问题数（6）；`quality_counts` 增加 `drift`。
+- `/metrics` 每项增加 `level`、`priority`、`frequency`、`aggregation`、`stage_ranges`。
+- `/plots` 每项增加 `area_mu`、`variety_name`、`transplant_date`、`device_ids`、`management_note`。
+- 地图图层、地块摘要、趋势、指标对比均返回**按日聚合值**；气象指标在每个地块上返回相同的日值。`/analysis/metric-compare` 未传日期时默认场景默认日期。
+- `quality_flag` 与 `warning_type` 增加 `drift`（漂移）；`/analysis/warnings` 返回 6 条合并后的质量问题（A03 离线 4 条、B01 毛刺 1 条、B04 漂移 1 条）。
+
+当前限制：`fill_color` 仍由质量标记决定，不随数值变化；小时读数、设备、生育期、农事事件尚无接口（WP3）。
 
 ## v2 规划（未实现）
 

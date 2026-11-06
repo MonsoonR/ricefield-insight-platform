@@ -18,19 +18,20 @@ backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --rel
 
 | 模式 | 说明 |
 |---|---|
-| 默认 | `MvpDataStore` 使用 Mock 生成器（当前为 `demo_data.py`，v2 重写） |
+| 默认 | `MvpDataStore` 使用 Mock v2 生成器（`services/mock/`） |
 | `APP_DATA_BACKEND=postgres` | `DatabaseDataStore` 从 PostgreSQL + PostGIS 读取；阶段 B 存放真实设备数据 |
 
-## v2 服务划分（规划）
+## v2 服务划分
 
-| 模块 | 职责 |
-|---|---|
-| `services/mock/`（或拆分为多个 `mock_*.py`，实施时确认） | 场景、地块、设备、气象、水量平衡、长势、调查、化验、农事事件、质量问题注入；集中配置与随机种子 |
-| `services/aggregation.py` | 小时 → 日聚合，按指标字典的 `aggregation` |
-| `services/growth_stage.py` | 有效积温与生育期估计 |
-| `services/reminder_rules.py` | 规则定义与阈值（来自 `docs/IMPORT_GUIDE.md`） |
-| `services/reminders.py` | 规则执行、提醒生成、解除判定、证据组装 |
-| `services/mvp_data.py` | 现有查询服务，逐步改为调用上述模块 |
+| 模块 | 状态 | 职责 |
+|---|---|---|
+| `services/mock/` | 已实现（WP1） | `config`、`geometry`、`weather`、`growth`（含有效积温与生育期估计）、`water`、`sensors`、`bundle`；集中配置与随机种子，`build_mock_bundle()` 带缓存 |
+| `services/aggregation.py` | 已实现（WP1） | 小时 → 日聚合，按指标字典的 `aggregation`；异常值不进数值、质量标记取最严重 |
+| `services/reminder_rules.py` | 规划（WP2） | 规则定义与阈值（来自 `docs/IMPORT_GUIDE.md`） |
+| `services/reminders.py` | 规划（WP2） | 规则执行、提醒生成、解除判定、证据组装 |
+| `services/mvp_data.py` | 已切换到 Mock v2 | 现有查询服务，基于日聚合值；WP3 扩展新接口 |
+
+生育期估计放在 `services/mock/growth.py`，阶段 B 接入真实数据时再抽成独立服务。
 
 生成结果在应用启动时构建一次并缓存；测试中可直接调用生成函数并断言地块"性格"。
 

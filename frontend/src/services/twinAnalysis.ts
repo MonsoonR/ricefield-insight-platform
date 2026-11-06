@@ -9,7 +9,7 @@ export interface SummaryCard {
 export function buildWarningSummary(warnings: WarningItem[]): SummaryCard[] {
   const missingCount = warnings.filter((item) => item.warning_type === 'missing').length;
   const abnormalCount = warnings.filter((item) =>
-    item.warning_type === 'outlier' || item.warning_type === 'error',
+    item.warning_type === 'outlier' || item.warning_type === 'drift' || item.warning_type === 'error',
   ).length;
   return [
     { label: '全部预警', value: String(warnings.length), note: '当前筛选范围' },
@@ -26,7 +26,7 @@ export function warningTone(flag: QualityFlag) {
   if (flag === 'missing') {
     return 'warning';
   }
-  if (flag === 'outlier' || flag === 'error') {
+  if (flag === 'outlier' || flag === 'drift' || flag === 'error') {
     return 'error';
   }
   return 'success';

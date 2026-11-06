@@ -1,5 +1,32 @@
 # 变更记录
 
+## 2026-11-06（WP1 Mock 数据 v2）
+
+### 新增
+
+- 新增 `backend/app/services/mock/` Mock v2 生成器：吉林松原前郭灌区一带水田上的 8 个旋转矩形地块（在卫星底图上贴合田埂核验）、8 个田间节点 + 1 个气象站、2025-05-20 至 09-30 小时级气温 / 湿度 / 降水、简化水量平衡与管理者行为（复水、排水、晒田、深水护胎、断水）、有效积温生育期估计、长势与调查 / 化验指标、农事事件、注入的离线 / 毛刺 / 漂移质量问题；固定随机种子，进程内缓存。
+- 8 个地块"性格"落地：A01 对照、A02 7 月田埂渗漏且未深水护胎、A03 节点离线 56 h、A04 长势领先、B01 水位毛刺、B02 排水不畅、B03 晚插 5 天、B04 水温漂移。
+- 新增 `backend/app/services/aggregation.py`：小时 → 日聚合，异常值不进数值、质量标记取最严重；气象指标按地块展开。
+- 数据模型新增 `DailyMetricValue`、`Device`、`GeoPoint`、`GrowthStageRecord`、`FarmEvent`；`MetricObservation` 改为带时区时间并增加 `device_id`；`QualityFlag` 增加 `drift`。
+- 新增 `backend/tests/test_mock_data_v2.py`（24 项），断言选址、农时、地块性格、数据治理与确定性。
+
+### 修改
+
+- 指标字典替换为 v2 的 18 个指标，默认指标改为 `water_level`，删除 `maturity_prediction`。
+- `MvpDataStore` 改用 Mock v2 日聚合；场景默认日期 2025-07-20，概览、指标对比默认该日；质量问题按连续时段合并为 6 条。
+- 删除旧 `backend/app/services/demo_data.py`。
+- 前端最小兼容：`drift` 按"预警"显示；地图页默认指标改为田面水位；画像页面积、品种、插秧日期改读 API，删除写死的播种 / 成熟 / 创建时间，指标快照按 v2 排序；预警页去掉按指标编码臆测的文案（pH 偏高、氮偏低等），改按缺失 / 突变 / 漂移描述。
+
+### 文档更新
+
+- 同步 `docs/IMPORT_GUIDE.md`（实现位置、选址坐标、降水过程、管理参数、性格表现）、`docs/METRIC_DICTIONARY.md`、`docs/DATA_MODEL.md`、`docs/API.md`、`docs/BACKEND_GUIDE.md`、`docs/FRONTEND_GUIDE.md`、`docs/REALIGNMENT_2026-11.md`、`docs/NEXT_ACTION_TODO.md`、`docs/PROJECT_INVENTORY.md`。
+
+### 验证
+
+- 后端 `pytest backend\tests`：46 passed。
+- 前端 `test:overview`、`test:page-linkage`、`test:twin-analysis`、`test:map`、`test:map-page` 全部通过；`npm --prefix frontend run build` 通过（保留 Cesium 大 chunk 提示）。
+- 浏览器（内置浏览器，1440×900）：驾驶舱地图上 8 个地块落在水田并贴合田埂，默认田面水位 / 2025-07-20；地块画像显示 v2 指标、API 品种与插秧日期。地图仍按质量标记单色填充，色阶留给 WP3 / WP5。
+
 ## 2026-11-06
 
 ### 文档更新（项目纠偏）

@@ -4,12 +4,15 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from app.core.metric_dictionary import METRIC_DICTIONARY, get_metric_by_code
+from app.core.metric_dictionary import DEFAULT_METRIC_CODE, METRIC_DICTIONARY, get_metric_by_code
 from app.schemas.data_model import (
+    DailyMetricValue,
     DataQualityIssue,
     DataSource,
+    Device,
+    FarmEvent,
+    GrowthStageRecord,
     Metric,
-    MetricObservation,
     ObservationBatch,
     Plot,
 )
@@ -38,33 +41,34 @@ from app.schemas.mvp_api import (
     WarningItem,
     WarningsResponse,
 )
-from app.services.demo_data import (
-    DEMO_CREATED_AT,
-    DEMO_SCENARIO_ID,
-    build_demo_data_bundle,
-)
+from app.services.mock import build_mock_bundle
+from app.services.mock import config as mock_config
 
 
-QUALITY_FLAG_ORDER = ("error", "missing", "normal", "outlier")
+QUALITY_FLAG_ORDER = ("error", "missing", "normal", "outlier", "drift")
 NO_DATA_COLOR = "#D9D9D9"
 MISSING_COLOR = "#BFBFBF"
 OUTLIER_COLOR = "#FA8C16"
 ERROR_COLOR = "#D4380D"
 NORMAL_COLOR = "#52C41A"
-DEFAULT_SCENARIO_ID = DEMO_SCENARIO_ID
-DEFAULT_SCENARIO_NAME = "稻田数字孪生演示场景 2025"
-DEFAULT_SCENARIO_CREATED_AT = DEMO_CREATED_AT
-DEFAULT_METRIC_CODE = "crop_growth"
+DEFAULT_SCENARIO_ID = mock_config.SCENARIO_ID
+DEFAULT_SCENARIO_NAME = mock_config.SCENARIO_NAME
+DEFAULT_SCENARIO_CREATED_AT = mock_config.GENERATED_AT
 
 
 @dataclass(frozen=True)
 class MvpDataSnapshot:
+    """observations 为按日聚合值；原始小时读数保存在 Mock bundle 中。"""
+
     metrics: list[Metric]
     plots: list[Plot]
-    observations: list[MetricObservation]
+    observations: list[DailyMetricValue]
     observation_batches: list[ObservationBatch]
     data_sources: list[DataSource]
     quality_issues: list[DataQualityIssue]
+    devices: list[Device]
+    growth_stages: list[GrowthStageRecord]
+    farm_events: list[FarmEvent]
 
 
 class MvpDataStore:
@@ -97,7 +101,7 @@ class MvpDataStore:
     def get_scenario(self, scenario_id: str):
         if scenario_id != DEFAULT_SCENARIO_ID:
             return None
-        return build_demo_data_bundle().scenario
+        return build_mock_bundle().scenario
 
     def get_scenario_overview(self, scenario_id: str | None = None) -> ScenarioOverviewResponse:
         scenario = self.get_scenario(scenario_id or DEFAULT_SCENARIO_ID)
@@ -107,26 +111,27 @@ class MvpDataStore:
         snapshot = self.get_snapshot()
         dates = self.list_dates(metric_code=DEFAULT_METRIC_CODE)
         quality_counts = _quality_counts(snapshot.observations)
-        warning_total = sum(
-            count for flag, count in quality_counts.items() if flag in {"missing", "outlier", "error"}
-        )
+        issue_total = len(snapshot.quality_issues)
+        total_records = sum(quality_counts.values()) or 1
         start_date = dates[0]
         end_date = dates[-1]
+        default_date = scenario.default_date if scenario.default_date in dates else end_date
         return ScenarioOverviewResponse(
             scenario=scenario,
             stat_cards=[
-                TwinStatCard(label="地块数量", value=str(len(snapshot.plots)), note="程序生成示例地块"),
+                TwinStatCard(label="地块数量", value=str(len(snapshot.plots)), note="程序生成示例地块（Mock）"),
                 TwinStatCard(label="指标数量", value=str(len(snapshot.metrics)), note="数字孪生指标字典"),
                 TwinStatCard(
                     label="观测天数",
                     value=str(len(dates)),
                     note=f"{start_date.isoformat()} 至 {end_date.isoformat()}",
                 ),
-                TwinStatCard(label="预警数量", value=str(warning_total), note="缺失、异常和突变提示"),
+                # 标签沿用"预警数量"保持前端兼容；当前统计的是数据质量问题，智能提醒在 WP2/WP3 接入。
+                TwinStatCard(label="预警数量", value=str(issue_total), note="数据质量问题：缺失、突变与漂移"),
             ],
-            health_score=max(0, 100 - warning_total - 2),
+            health_score=round(100 * quality_counts["normal"] / total_records),
             default_metric_code=DEFAULT_METRIC_CODE,
-            default_observed_at=end_date,
+            default_observed_at=default_date,
             quality_counts=quality_counts,
             region_status=self._region_status(snapshot),
         )
@@ -212,7 +217,7 @@ class MvpDataStore:
             start_date=query.start_date,
             end_date=query.end_date,
         )
-        grouped: dict[str, list[MetricObservation]] = {}
+        grouped: dict[str, list[DailyMetricValue]] = {}
         for record in observations:
             grouped.setdefault(record.metric_code, []).append(record)
 
@@ -247,7 +252,8 @@ class MvpDataStore:
         if metric is None:
             raise ValueError(metric_code)
         dates = self.list_dates(metric_code=metric_code)
-        observed_at = query.observed_at or dates[-1]
+        default_date = self.get_current_scenario().default_date
+        observed_at = query.observed_at or (default_date if default_date in dates else dates[-1])
         observations_by_plot = self._latest_observations_by_plot(
             metric_code=metric_code,
             observed_at=observed_at,
@@ -256,7 +262,7 @@ class MvpDataStore:
         if query.region:
             plots = [plot for plot in plots if plot.region == query.region]
 
-        rows: list[tuple[Plot, MetricObservation]] = [
+        rows: list[tuple[Plot, DailyMetricValue]] = [
             (plot, observations_by_plot[plot.plot_id])
             for plot in plots
             if plot.plot_id in observations_by_plot
@@ -327,14 +333,17 @@ class MvpDataStore:
         return WarningsResponse(items=items, total=len(items), filters=query)
 
     def _load_snapshot(self) -> MvpDataSnapshot:
-        bundle = build_demo_data_bundle()
+        bundle = build_mock_bundle()
         return MvpDataSnapshot(
             metrics=list(METRIC_DICTIONARY),
             plots=bundle.plots,
-            observations=bundle.observations,
-            observation_batches=[bundle.observation_batch],
+            observations=bundle.daily_values,
+            observation_batches=bundle.observation_batches,
             data_sources=bundle.data_sources,
             quality_issues=bundle.quality_issues,
+            devices=bundle.devices,
+            growth_stages=bundle.growth_stages,
+            farm_events=bundle.farm_events,
         )
 
     def _filter_observations(
@@ -344,7 +353,7 @@ class MvpDataStore:
         metric_code: str | None = None,
         start_date: date | None = None,
         end_date: date | None = None,
-    ) -> list[MetricObservation]:
+    ) -> list[DailyMetricValue]:
         records = self.get_snapshot().observations
         if plot_id:
             records = [record for record in records if record.plot_id == plot_id]
@@ -361,12 +370,12 @@ class MvpDataStore:
         *,
         metric_code: str | None,
         observed_at: date | None,
-    ) -> dict[str, MetricObservation]:
+    ) -> dict[str, DailyMetricValue]:
         records = self._filter_observations(metric_code=metric_code)
         if observed_at:
             records = [record for record in records if record.observed_at == observed_at]
 
-        latest_by_plot: dict[str, MetricObservation] = {}
+        latest_by_plot: dict[str, DailyMetricValue] = {}
         for record in records:
             current = latest_by_plot.get(record.plot_id)
             if current is None or _observation_sort_key(record) > _observation_sort_key(current):
@@ -375,9 +384,9 @@ class MvpDataStore:
 
     def _latest_observations_by_metric(
         self,
-        observations: list[MetricObservation],
-    ) -> list[MetricObservation]:
-        latest_by_metric: dict[str, MetricObservation] = {}
+        observations: list[DailyMetricValue],
+    ) -> list[DailyMetricValue]:
+        latest_by_metric: dict[str, DailyMetricValue] = {}
         for record in observations:
             current = latest_by_metric.get(record.metric_code)
             if current is None or _observation_sort_key(record) > _observation_sort_key(current):
@@ -387,7 +396,7 @@ class MvpDataStore:
     def _plot_feature(
         self,
         plot: Plot,
-        observation: MetricObservation | None,
+        observation: DailyMetricValue | None,
         metric: Metric | None,
     ) -> dict:
         properties = {
@@ -407,7 +416,7 @@ class MvpDataStore:
         }
         return {"type": "Feature", "geometry": plot.geometry, "properties": properties}
 
-    def _snapshot_from_observation(self, record: MetricObservation) -> PlotMetricSnapshot:
+    def _snapshot_from_observation(self, record: DailyMetricValue) -> PlotMetricSnapshot:
         metric = get_metric_by_code(record.metric_code)
         metric_name = metric.metric_name if metric else record.metric_code
         return PlotMetricSnapshot(
@@ -421,7 +430,7 @@ class MvpDataStore:
             data_source_id=record.data_source_id,
         )
 
-    def _series_point(self, record: MetricObservation) -> SeriesPoint:
+    def _series_point(self, record: DailyMetricValue) -> SeriesPoint:
         return SeriesPoint(
             observed_at=record.observed_at,
             value=record.value,
@@ -456,23 +465,23 @@ def get_default_store() -> MvpDataStore:
     return _default_store
 
 
-def _quality_counts(observations: list[MetricObservation]) -> dict[str, int]:
+def _quality_counts(observations: list[DailyMetricValue]) -> dict[str, int]:
     return {
         flag: sum(1 for record in observations if record.quality_flag == flag)
         for flag in QUALITY_FLAG_ORDER
     }
 
 
-def _observation_sort_key(record: MetricObservation) -> tuple:
+def _observation_sort_key(record: DailyMetricValue) -> tuple:
     return (record.observed_at, record.batch_id)
 
 
-def _fill_color(observation: MetricObservation | None) -> str:
+def _fill_color(observation: DailyMetricValue | None) -> str:
     if observation is None or observation.value is None:
         return NO_DATA_COLOR
     if observation.quality_flag == "missing":
         return MISSING_COLOR
-    if observation.quality_flag == "outlier":
+    if observation.quality_flag in {"outlier", "drift"}:
         return OUTLIER_COLOR
     if observation.quality_flag == "error":
         return ERROR_COLOR

@@ -57,12 +57,9 @@
           <div><dt>所属区域</dt><dd>{{ summary?.plot.region || '--' }}</dd></div>
           <div><dt>地块面积</dt><dd>{{ plotArea }}</dd></div>
           <div><dt>水稻品种</dt><dd>{{ riceVariety }}</dd></div>
-          <div><dt>播种日期</dt><dd>{{ sowingDate }}</dd></div>
           <div><dt>插秧日期</dt><dd>{{ transplantDate }}</dd></div>
-          <div><dt>预计成熟期</dt><dd>{{ maturityDate }}</dd></div>
           <div><dt>数据来源</dt><dd>{{ latestDataSource }}</dd></div>
           <div><dt>观测批次</dt><dd>{{ latestBatchId }}</dd></div>
-          <div><dt>创建时间</dt><dd>{{ createdAt }}</dd></div>
         </dl>
       </aside>
 
@@ -268,12 +265,26 @@ const trendRangeOptions = [
 ];
 
 const metricDisplayNames: Record<string, string> = {
+  water_temperature: '水温',
+  soil_temperature: '土温',
+  soil_moisture: '土壤含水率',
+  accumulated_temperature: '有效积温',
   soluble_total_salt: '盐分',
   leaf_area_index: 'LAI',
 };
 
 const requiredMetricOrder = [
+  'water_level',
+  'water_temperature',
+  'soil_temperature',
+  'air_temperature',
+  'air_humidity',
+  'rainfall',
   'crop_growth',
+  'accumulated_temperature',
+  'soil_moisture',
+  'plant_height',
+  'leaf_area_index',
   'chlorophyll',
   'nitrogen',
   'phosphorus',
@@ -281,9 +292,6 @@ const requiredMetricOrder = [
   'ph',
   'organic_matter',
   'soluble_total_salt',
-  'leaf_area_index',
-  'plant_height',
-  'maturity_prediction',
 ];
 
 const pageTitle = computed(() => `地块画像 / ${summary.value?.plot.plot_code ?? selectedPlotCode.value ?? '--'}`);
@@ -291,15 +299,14 @@ const selectedPlotCode = computed(() => plots.value.find((plot) => plot.plot_id 
 const mapTwinLocation = computed(() => buildMapTwinLocation(selectedPlotId.value));
 
 const plotArea = computed(() => {
-  const area = summary.value?.plot ? calculatePolygonAreaMu(summary.value.plot) : undefined;
+  const plot = summary.value?.plot;
+  const area = plot?.area_mu ?? (plot ? calculatePolygonAreaMu(plot) : undefined);
   return area ? `约 ${area.toFixed(1)} 亩` : '--';
 });
 
-const riceVariety = computed(() => '南粳 9108（模拟）');
-const sowingDate = computed(() => '2025-03-20（模拟）');
-const transplantDate = computed(() => '2025-04-05（模拟）');
-const maturityDate = computed(() => '2025-07-28（模拟）');
-const createdAt = computed(() => summary.value?.plot.plot_id ? '2025-07-15（模拟）' : '--');
+// 品种与插秧日期来自 API；预计抽穗 / 成熟日期等生育期信息在 WP8 接入生育期接口后展示。
+const riceVariety = computed(() => summary.value?.plot.variety_name || '--');
+const transplantDate = computed(() => summary.value?.plot.transplant_date || '--');
 
 const latestObservation = computed(() =>
   [...(summary.value?.latest_observations ?? [])].sort((a, b) => b.observed_at.localeCompare(a.observed_at))[0],
@@ -319,7 +326,7 @@ const summaryFacts = computed(() => [
 const plotOverallStatus = computed(() => {
   const counts = summary.value?.quality_counts ?? {};
   if (counts.error || counts.critical) return 'critical';
-  if (counts.outlier || counts.abnormal) return 'warning';
+  if (counts.outlier || counts.drift || counts.abnormal) return 'warning';
   if (counts.missing) return 'missing';
   return 'normal';
 });
@@ -542,7 +549,7 @@ async function loadPlot() {
     ]);
     summary.value = summaryData;
     series.value = seriesData;
-    const nextMetric = seriesData.series.find((item) => item.metric_code === 'chlorophyll') ?? seriesData.series[0];
+    const nextMetric = seriesData.series.find((item) => item.metric_code === 'water_level') ?? seriesData.series[0];
     if (!selectedTrendMetric.value && nextMetric) {
       selectedTrendMetric.value = nextMetric.metric_code;
     }
@@ -579,18 +586,20 @@ function toNumber(value: number | string | null): number | null {
 
 function sourceLabel(value?: string | null) {
   if (!value) return '--';
-  if (value.includes('simulated') || value.includes('demo')) return '模拟数据';
+  if (value.includes('mock') || value.includes('simulated') || value.includes('demo')) return '模拟数据';
+  if (value.includes('derived')) return '派生计算';
   if (value.includes('generated')) return '程序生成';
   return value;
 }
 
 function mergeQualityFlag(current: string, next: string) {
-  const order: Record<string, number> = { normal: 0, missing: 1, outlier: 2, error: 3 };
+  const order: Record<string, number> = { normal: 0, missing: 1, drift: 2, outlier: 3, error: 4 };
   return (order[next] ?? 0) > (order[current] ?? 0) ? next : current;
 }
 
 function qualityRemark(flag: string) {
   if (flag === 'missing') return '存在缺失指标';
+  if (flag === 'drift') return '存在疑似漂移指标';
   if (flag === 'outlier' || flag === 'abnormal') return '存在异常指标';
   if (flag === 'error' || flag === 'critical') return '存在严重质量问题';
   return '--';

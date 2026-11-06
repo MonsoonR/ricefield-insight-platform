@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.metric_dictionary import get_metric_by_code
 from app.models import ImportIssueModel, MetricModel, MetricObservationModel, PlotModel
-from app.schemas.data_model import Metric, MetricObservation, NormalRange, Plot
+from app.schemas.data_model import Metric, DailyMetricValue, NormalRange, Plot
 from app.schemas.mvp_api import (
     AnalysisQuery,
     CorrelationResponse,
@@ -49,7 +49,7 @@ from app.services.mvp_data import (
 )
 
 
-QUALITY_FLAG_ORDER = ("error", "missing", "normal", "outlier")
+QUALITY_FLAG_ORDER = ("error", "missing", "normal", "outlier", "drift")
 
 
 class DatabaseDataStore:
@@ -205,7 +205,7 @@ class DatabaseDataStore:
             start_date=query.start_date,
             end_date=query.end_date,
         )
-        grouped: dict[str, list[MetricObservation]] = {}
+        grouped: dict[str, list[DailyMetricValue]] = {}
         for record in observations:
             grouped.setdefault(record.metric_code, []).append(record)
 
@@ -318,7 +318,7 @@ class DatabaseDataStore:
         metric_code: str | None = None,
         start_date: date | None = None,
         end_date: date | None = None,
-    ) -> list[MetricObservation]:
+    ) -> list[DailyMetricValue]:
         statement = select(MetricObservationModel)
         if plot_id:
             statement = statement.where(MetricObservationModel.plot_id == plot_id)
@@ -336,27 +336,27 @@ class DatabaseDataStore:
         *,
         metric_code: str | None,
         observed_at: date | None,
-    ) -> dict[str, MetricObservation]:
+    ) -> dict[str, DailyMetricValue]:
         records = self._filter_observations(metric_code=metric_code)
         if observed_at:
             records = [record for record in records if record.observed_at == observed_at]
 
-        latest_by_plot: dict[str, MetricObservation] = {}
+        latest_by_plot: dict[str, DailyMetricValue] = {}
         for record in records:
             current = latest_by_plot.get(record.plot_id)
             if current is None or _observation_sort_key(record) > _observation_sort_key(current):
                 latest_by_plot[record.plot_id] = record
         return latest_by_plot
 
-    def _latest_observations_by_metric(self, observations: list[MetricObservation]) -> list[MetricObservation]:
-        latest_by_metric: dict[str, MetricObservation] = {}
+    def _latest_observations_by_metric(self, observations: list[DailyMetricValue]) -> list[DailyMetricValue]:
+        latest_by_metric: dict[str, DailyMetricValue] = {}
         for record in observations:
             current = latest_by_metric.get(record.metric_code)
             if current is None or _observation_sort_key(record) > _observation_sort_key(current):
                 latest_by_metric[record.metric_code] = record
         return [latest_by_metric[metric_code] for metric_code in sorted(latest_by_metric)]
 
-    def _plot_feature(self, plot: Plot, observation: MetricObservation | None, metric: Metric | None) -> dict:
+    def _plot_feature(self, plot: Plot, observation: DailyMetricValue | None, metric: Metric | None) -> dict:
         return {
             "type": "Feature",
             "geometry": plot.geometry,
@@ -377,7 +377,7 @@ class DatabaseDataStore:
             },
         }
 
-    def _snapshot_from_observation(self, record: MetricObservation) -> PlotMetricSnapshot:
+    def _snapshot_from_observation(self, record: DailyMetricValue) -> PlotMetricSnapshot:
         metric = get_metric_by_code(record.metric_code)
         return PlotMetricSnapshot(
             metric_code=record.metric_code,
@@ -390,7 +390,7 @@ class DatabaseDataStore:
             data_source_id=record.data_source_id,
         )
 
-    def _series_point(self, record: MetricObservation) -> SeriesPoint:
+    def _series_point(self, record: DailyMetricValue) -> SeriesPoint:
         return SeriesPoint(
             observed_at=record.observed_at,
             value=record.value,
@@ -456,8 +456,8 @@ def _plot_schema(row: PlotModel, *, geometry_json: str | None = None) -> Plot:
     )
 
 
-def _observation_schema(row: MetricObservationModel) -> MetricObservation:
-    return MetricObservation(
+def _observation_schema(row: MetricObservationModel) -> DailyMetricValue:
+    return DailyMetricValue(
         id=row.id,
         plot_id=row.plot_id,
         plot_code=row.plot_code,
@@ -471,23 +471,23 @@ def _observation_schema(row: MetricObservationModel) -> MetricObservation:
     )
 
 
-def _quality_counts(observations: list[MetricObservation]) -> dict[str, int]:
+def _quality_counts(observations: list[DailyMetricValue]) -> dict[str, int]:
     return {
         flag: sum(1 for record in observations if record.quality_flag == flag)
         for flag in QUALITY_FLAG_ORDER
     }
 
 
-def _observation_sort_key(record: MetricObservation) -> tuple:
+def _observation_sort_key(record: DailyMetricValue) -> tuple:
     return (record.observed_at, record.batch_id)
 
 
-def _fill_color(observation: MetricObservation | None) -> str:
+def _fill_color(observation: DailyMetricValue | None) -> str:
     if observation is None or observation.value is None:
         return NO_DATA_COLOR
     if observation.quality_flag == "missing":
         return MISSING_COLOR
-    if observation.quality_flag == "outlier":
+    if observation.quality_flag in {"outlier", "drift"}:
         return OUTLIER_COLOR
     if observation.quality_flag == "error":
         return ERROR_COLOR

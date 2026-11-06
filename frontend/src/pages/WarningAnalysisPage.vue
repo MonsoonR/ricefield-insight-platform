@@ -496,21 +496,16 @@ function rowClassName(record: object) {
   return (record as WarningRow).warning_id === selectedWarningId.value ? 'warning-row--active' : '';
 }
 
-function warningCategory(item: WarningItem): Exclude<WarningCategory, 'all'> {
-  if (item.warning_type === 'missing') {
-    return 'data_quality';
-  }
-  if (item.metric_code === 'leaf_area_index' || item.metric_code === 'plant_height') {
-    return 'trend';
-  }
-  return 'agronomy';
+// 当前 /api/analysis/warnings 只返回数据质量问题；水分、环境、生育期等智能提醒在 WP9 接入 /api/reminders。
+function warningCategory(_item: WarningItem): Exclude<WarningCategory, 'all'> {
+  return 'data_quality';
 }
 
 function severityLevel(item: WarningItem): StatusLevel {
   if (item.warning_type === 'error' || item.severity === 'error') {
     return 'critical';
   }
-  if (item.warning_type === 'outlier') {
+  if (item.warning_type === 'outlier' || item.warning_type === 'drift') {
     return 'warning';
   }
   return 'watch';
@@ -526,51 +521,29 @@ function warningTitle(item: WarningRow | WarningItem) {
 
 function shortRiskText(item: WarningRow | WarningItem) {
   if (item.warning_type === 'missing') {
-    return '存在观测缺失';
+    return '读数缺失';
   }
-  if (item.metric_code === 'ph') {
-    return Number(item.value) >= 7.5 ? '轻微偏高' : '轻微偏低';
-  }
-  if (item.metric_code === 'leaf_area_index') {
-    return '观测值波动较大';
-  }
-  if (item.metric_code === 'chlorophyll') {
-    return '异常偏低';
-  }
-  if (item.metric_code === 'nitrogen') {
-    return '轻微偏低';
+  if (item.warning_type === 'drift') {
+    return '疑似探头漂移';
   }
   if (item.warning_type === 'outlier' || item.warning_type === 'error') {
-    return '观测异常';
+    return '读数突变';
   }
   return '需要关注';
 }
 
 function warningDescription(item: WarningItem) {
-  const valueText = item.value === null || item.value === undefined ? '暂无有效观测值' : `当前值 ${item.value}`;
-  if (item.warning_type === 'missing') {
-    return `${item.plot_code} 当前地块存在观测缺失，需确认采集链路和观测记录。`;
-  }
-  if (item.metric_code === 'ph') {
-    return `${item.plot_code} 的 pH ${shortRiskText(item)}，${valueText}，建议结合历史范围复核。`;
-  }
-  if (item.metric_code === 'leaf_area_index') {
-    return `${item.plot_code} 的 LAI 近期波动较大，${valueText}，需要持续观察后续变化。`;
-  }
-  return `${item.plot_code} 的${item.metric_name}${shortRiskText(item)}，${valueText}，建议复核田间观测情况。`;
+  return item.message;
 }
 
 function warningSuggestion(item: WarningItem) {
   if (item.warning_type === 'missing') {
-    return '建议检查数据采集链路是否存在缺失，并补充或复核对应观测记录。';
+    return '检查田间节点供电与通信，确认缺失时段是否需要补录。需结合田间实际确认。';
   }
-  if (item.metric_code === 'nitrogen' || item.metric_code === 'chlorophyll') {
-    return '建议结合历史趋势、观测批次和田间管理记录综合判断，避免仅凭单次观测下结论。';
+  if (item.warning_type === 'drift') {
+    return '与相邻节点读数对比，必要时校准或更换探头。需结合田间实际确认。';
   }
-  if (item.metric_code === 'leaf_area_index') {
-    return '建议持续关注后续观测变化，并复核近期图像或传感器采集稳定性。';
-  }
-  return '建议复核田间观测情况，并结合历史趋势和管理记录综合判断。';
+  return '核对该时刻前后读数，确认是否为传感器毛刺；该读数已不计入日均值。需结合田间实际确认。';
 }
 
 function categoryLabel(category: string) {

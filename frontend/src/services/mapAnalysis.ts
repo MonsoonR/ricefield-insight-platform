@@ -147,6 +147,7 @@ export function resolvePlotVisualStatus(properties: MapFeatureProperties): PlotV
 
   if (
     qualityFlag === 'outlier'
+    || qualityFlag === 'drift'
     || qualityFlag === 'error'
     || (plotStatus !== undefined && ABNORMAL_PLOT_STATUSES.has(plotStatus))
   ) {
@@ -182,7 +183,7 @@ export function resolvePlotVisualStyle(properties: MapFeatureProperties): PlotVi
 
   if (visualStatus === 'abnormal') {
     return {
-      fillColor: qualityFlag === 'outlier' && properties.fill_color
+      fillColor: (qualityFlag === 'outlier' || qualityFlag === 'drift') && properties.fill_color
         ? properties.fill_color
         : DEFAULT_ERROR_FILL,
       fillOpacity: 0.66,

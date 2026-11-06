@@ -12,12 +12,26 @@ SourceType = Literal[
     "weather",
     "remote_sensing",
     "postgis",
+    "mock_sensor",
+    "mock_weather",
+    "mock_survey",
+    "mock_lab",
+    "mock_record",
+    "derived",
+    "device_upload",
 ]
-DataMode = Literal["demo", "manual", "sensor", "remote_sensing", "postgis"]
-QualityFlag = Literal["normal", "missing", "outlier", "error"]
+DataMode = Literal["demo", "mock", "device", "manual", "sensor", "remote_sensing", "postgis"]
+QualityFlag = Literal["normal", "missing", "outlier", "drift", "error"]
 BatchStatus = Literal["pending", "processing", "success", "failed", "partial"]
 IssueSeverity = Literal["info", "warning", "error"]
 BatchType = Literal["simulated", "manual", "adapter"]
+MetricLevel = Literal["plot", "scenario"]
+MetricPriority = Literal["core", "auxiliary", "secondary", "derived"]
+MetricAggregation = Literal["mean", "sum", "last"]
+DeviceType = Literal["field_node", "weather_station"]
+DeviceStatus = Literal["online", "offline", "fault"]
+StageMethod = Literal["calendar", "gdd", "image", "manual"]
+StageStatus = Literal["estimated", "confirmed"]
 
 
 class NormalRange(BaseModel):
@@ -36,6 +50,11 @@ class Metric(BaseModel):
     color_scale: str
     description: str
     source_type: SourceType
+    level: MetricLevel = "plot"
+    priority: MetricPriority = "core"
+    frequency: str = "1d"
+    aggregation: MetricAggregation = "mean"
+    stage_ranges: dict[str, NormalRange] | None = None
 
 
 class ScenarioDateRange(BaseModel):
@@ -52,6 +71,8 @@ class TwinScenario(BaseModel):
     metric_count: int
     date_range: ScenarioDateRange
     created_at: datetime
+    default_date: date | None = None
+    crop: str | None = None
 
 
 class Plot(BaseModel):
@@ -62,14 +83,61 @@ class Plot(BaseModel):
     region: str | None = None
     geometry: dict[str, Any] | None = None
     status: str = "normal"
+    area_mu: float | None = None
+    variety_name: str | None = None
+    transplant_date: date | None = None
+    device_ids: list[str] = Field(default_factory=list)
+    management_note: str | None = None
+
+
+class GeoPoint(BaseModel):
+    lon: float
+    lat: float
+
+
+class Device(BaseModel):
+    device_id: str
+    device_code: str
+    device_name: str
+    device_type: DeviceType
+    plot_id: str | None = None
+    location: GeoPoint
+    metric_codes: list[str]
+    status: DeviceStatus = "online"
+    last_seen_at: datetime | None = None
+    battery_pct: int | None = None
+    signal_rssi: int | None = None
+    data_source_id: str
 
 
 class MetricObservation(BaseModel):
+    """原始观测长表：传感器为小时读数，调查与化验为单次读数。"""
+
+    id: str
+    plot_id: str | None
+    plot_code: str | None
+    device_id: str | None = None
+    metric_code: str
+    value: float | int | None
+    unit: str
+    observed_at: datetime
+    batch_id: str
+    data_source_id: str
+    quality_flag: QualityFlag = "normal"
+
+
+class DailyMetricValue(BaseModel):
+    """按日聚合后的观测，供现有查询接口使用；场景级指标按地块展开。"""
+
     id: str
     plot_id: str
     plot_code: str
+    device_id: str | None = None
     metric_code: str
     value: float | int | None
+    value_min: float | int | None = None
+    value_max: float | int | None = None
+    sample_count: int = 1
     unit: str
     observed_at: date
     batch_id: str
@@ -110,6 +178,34 @@ class DataQualityIssue(BaseModel):
     message: str
     plot_id: str | None = None
     plot_code: str | None = None
+    device_id: str | None = None
     metric_code: str | None = None
     observed_at: date | None = None
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
     value: float | int | None = None
+
+
+class GrowthStageRecord(BaseModel):
+    plot_id: str
+    plot_code: str
+    stage_code: str
+    stage_name: str
+    start_date: date
+    end_date: date | None = None
+    method: StageMethod
+    gdd_at_start: float | None = None
+    confidence: float
+    status: StageStatus = "estimated"
+
+
+class FarmEvent(BaseModel):
+    event_id: str
+    plot_id: str | None = None
+    plot_code: str | None = None
+    event_type: str
+    event_name: str
+    started_at: datetime
+    ended_at: datetime | None = None
+    description: str
+    data_source_id: str

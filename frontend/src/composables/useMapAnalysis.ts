@@ -25,7 +25,7 @@ const EMPTY_COLLECTION: MapFeatureCollection = {
 
 export function useMapAnalysis() {
   const region = ref<RegionCode>('all');
-  const metricCode = ref('crop_growth');
+  const metricCode = ref('water_level');
   const observedDate = ref<Dayjs>();
 
   const metricOptions = ref<MetricOption[]>([]);

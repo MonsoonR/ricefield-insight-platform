@@ -22,7 +22,7 @@
 | `air_temperature` | 气温 | 场景（气象站） | °C | 1 h | 均值，附最低/最高 | `cool-warm` | 低温/高温阈值见提醒规则 | Mock 气象站 → 温湿度传感器 |
 | `air_humidity` | 空气相对湿度 | 场景（气象站） | % | 1 h | 均值 | `dry-wet` | 50 – 95 | Mock 气象站 → 温湿度传感器 |
 | `rainfall` | 降水量 | 场景（气象站） | mm | 1 h（小时累计） | 求和 | `rain`（白 → 蓝） | — | Mock 气象站 → 雨量计 |
-| `crop_growth` | 长势指数 | 地块 | 0 – 1 指数 | 1 d | 当日值 | `red-yellow-green` | 随生育期上升，抽穗前后达峰 | Mock 调查 → 阶段 C 可由图像计算 |
+| `crop_growth` | 长势指数 | 地块 | 指数（0 – 1） | 1 d | 当日值 | `red-yellow-green` | 随生育期上升，抽穗前后达峰 | Mock 调查 → 阶段 C 可由图像计算 |
 
 默认地图指标：`water_level`。
 
@@ -30,7 +30,7 @@
 
 | 编码 | 名称 | 层级 | 单位 | 原始频率 | 色阶 | 演示正常范围 | 说明 |
 |---|---|---|---|---|---|---|---|
-| `soil_moisture` | 土壤体积含水率 | 地块 | % | 1 h | `dry-wet` | 25 – 45 | 可选。淹水期接近饱和，只在晒田、落干期有判读意义；真实探头需本地校准 |
+| `soil_moisture` | 土壤体积含水率 | 地块 | % | 1 h | `dry-wet` | 30 – 55 | 淹水期接近饱和（约 51%），只在晒田、落干期有判读意义；真实探头需本地校准 |
 | `plant_height` | 株高 | 地块 | cm | 5 d（人工调查） | `red-yellow-green` | 随生育期 | 保留 |
 | `leaf_area_index` | 叶面积指数 | 地块 | LAI | 5 d（人工调查） | `red-yellow-green` | 随生育期 | 保留 |
 | `chlorophyll` | 叶绿素 | 地块 | SPAD | 5 d（人工调查） | `red-yellow-green` | 30 – 50 | 保留 |
@@ -45,9 +45,9 @@
 
 | 编码 | 名称 | 单位 | 频率 | 说明 |
 |---|---|---|---|---|
-| `nitrogen` | 氮 | mg/kg | 每季 2 – 3 次 | 降级保留；不参与提醒、不作默认地图指标 |
-| `phosphorus` | 磷 | mg/kg | 同上 | 同上 |
-| `potassium` | 钾 | mg/kg | 同上 | 同上 |
+| `nitrogen` | 碱解氮 | mg/kg | 每季 3 次（06-05、07-10、08-20） | 降级保留；不参与提醒、不作默认地图指标 |
+| `phosphorus` | 有效磷 | mg/kg | 同上 | 同上 |
+| `potassium` | 速效钾 | mg/kg | 同上 | 同上 |
 | `ph` | pH | pH | 同上 | 同上 |
 | `organic_matter` | 有机质 | g/kg | 同上 | 同上 |
 | `soluble_total_salt` | 可溶性总盐分 | g/kg | 同上 | 同上 |
@@ -60,6 +60,8 @@
 |---|---|
 | `maturity_prediction` | 由生育期记录中的"预计成熟日期"取代（见 `docs/DATA_MODEL.md` 的 `GrowthStageRecord`） |
 
-## 当前代码中的指标（2026-11-06，尚未改造）
+## 实现状态
 
-当前 `backend/app/core/metric_dictionary.py` 有 11 个指标：`crop_growth`、`maturity_prediction`、`chlorophyll`、`nitrogen`、`phosphorus`、`potassium`、`ph`、`organic_matter`、`soluble_total_salt`、`leaf_area_index`、`plant_height`。全部按天生成，地图按质量标记填色。实施工作包 WP1 时按上表替换，并同步删除前端对 `maturity_prediction` 的引用。
+2026-11-06 WP1 已按上表实现：`backend/app/core/metric_dictionary.py` 共 18 个指标，每个指标带 `level`、`priority`、`frequency`、`aggregation`，`water_level` 带分生育期目标 `stage_ranges`（另含插秧前与晒田目标）；`DEFAULT_METRIC_CODE = "water_level"`；`maturity_prediction` 已删除，前端引用同步移除。
+
+尚未实现：地图按 `color_scale` 连续着色（WP3 后端计算 `fill_color`，WP5 前端图例），当前地图仍按质量标记填色。

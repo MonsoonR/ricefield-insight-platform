@@ -70,6 +70,11 @@ export interface Plot {
   region: string;
   geometry?: GeoJsonGeometry;
   status: string;
+  area_mu?: number | null;
+  variety_name?: string | null;
+  transplant_date?: string | null;
+  device_ids?: string[];
+  management_note?: string | null;
 }
 
 export interface GeoJsonGeometry {

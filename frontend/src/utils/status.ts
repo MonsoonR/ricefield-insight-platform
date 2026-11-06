@@ -58,6 +58,7 @@ export function mapQualityToStatus(value?: string | null): StatusLevel {
       return 'watch';
     case 'warning':
     case 'outlier':
+    case 'drift':
     case 'abnormal':
       return 'warning';
     case 'error':

@@ -10,19 +10,25 @@
 - 观测保持长表；聚合（按日、按区域）在服务层完成，不另存宽表。
 - 提醒与质量问题都必须能追溯到触发它的观测记录。
 
-## 当前已实现（2026-11-06）
+## 当前已实现（2026-11-06 WP1）
 
-| 实体 | 说明 |
+`backend/app/schemas/data_model.py` 已实现下文 v2 中除 `ReminderRule`、`Reminder` 以外的实体与字段：
+
+| 实体 | 状态 |
 |---|---|
-| `TwinScenario` | 数字孪生场景，承载名称、说明、数据模式、地块数、指标数和时间范围 |
-| `Plot` | 地块，包含编号、名称、区域、边界和状态 |
-| `Metric` | 指标字典，定义编码、名称、类别、单位、正常范围和色阶 |
-| `MetricObservation` | 指标观测长表，`observed_at` 为日期 |
-| `ObservationBatch` | 观测批次 |
-| `DataSource` | 数据来源 |
-| `DataQualityIssue` | 数据质量问题，记录缺失和异常 |
+| `TwinScenario` | 已扩展 `default_date`、`crop`；`data_mode = "mock"`；季节范围用 `date_range` 表达 |
+| `Plot` | 已扩展 `area_mu`、`variety_name`、`transplant_date`、`device_ids`、`management_note` |
+| `Device`、`GeoPoint` | 已实现；Mock 中 8 个田间节点 + 1 个气象站，`device_states_at()` 可求任意时刻状态 |
+| `Metric` | 已扩展 `level`、`priority`、`frequency`、`aggregation`、`stage_ranges` |
+| `MetricObservation` | 原始长表：`observed_at` 为带时区时间，增加 `device_id`；气象站读数 `plot_id` 为空 |
+| `DailyMetricValue` | 新增：按日聚合值（含 `value_min`、`value_max`、`sample_count`），现有查询接口基于它；气象指标按地块展开 |
+| `ObservationBatch` | Mock 按"来源 × 日"生成批次，如 `batch-mock-field-node-20250720` |
+| `DataSource` | 7 个来源：边界、田间节点、气象站、调查、化验、农事记录、派生计算 |
+| `DataQualityIssue` | 已扩展 `device_id`、`started_at`、`ended_at`；连续异常读数合并为一条；`QualityFlag` 增加 `drift` |
+| `GrowthStageRecord`、`FarmEvent` | 已实现 |
+| `ReminderRule`、`Reminder` | 未实现（WP2） |
 
-当前默认场景 `demo-ricefield-2025`：8 个矩形地块（坐标在城市建成区）、11 个指标、2025-06-01 至 2025-07-15 每日观测、2 个缺失点和 4 个异常点。地块画像中的面积、品种、播种/插秧/成熟日期写死在前端 `PlotDetailPage.vue`，v2 需改由 API 提供。
+生育期、农事事件、设备尚未通过 API 暴露（WP3）。`DatabaseDataStore` 暂按日聚合结构读取旧表。
 
 ## v2 目标
 
@@ -70,6 +76,7 @@
 |---|---|---|
 | `device_id` | string | 如 `demo-ricefield-2025-FN-A01` |
 | `device_code` | string | 如 `FN-A01`、`WS-01` |
+| `device_name` | string | 如"A01 田间节点""气象站" |
 | `device_type` | `field_node` \| `weather_station` | 田间节点 / 气象站；摄像头等阶段 C 再加 |
 | `plot_id` | string \| null | 气象站为 null |
 | `location` | `{lon, lat}` | 点位 |

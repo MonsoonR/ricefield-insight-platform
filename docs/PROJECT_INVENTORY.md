@@ -5,7 +5,7 @@
 ## 当前结论
 
 - 2026-11-06 项目纠偏：定位改为"面向稻田水分管理与生育期识别的数字孪生平台"（大创兼毕设），先 Mock 后接真实传感器，只做智能提醒不做控制。见 `docs/REALIGNMENT_2026-11.md`。
-- **文档已改到 v2，代码仍是纠偏前的版本。** 按 `docs/NEXT_ACTION_TODO.md` 的 WP1 起逐步改造。
+- **文档已改到 v2；WP1（Mock 数据 v2）已完成，页面仍是纠偏前的版本。** 接下来按 `docs/NEXT_ACTION_TODO.md` 做 WP2 起的工作包。
 - 前端技术栈（Vue 3 + Tailwind CSS + shadcn-vue / Reka UI + ECharts + Cesium）已就绪，不需要再迁移框架。
 - 2026-11-05 已确认 Claude 内置浏览器可以访问本地开发服务，此前"浏览器被管理员策略拦截、无法视觉验收"的限制已解除。
 - 核对时分支为 `main`，相对 `origin/main` 领先 3 个提交（未推送）。未来任务仍应现场查看 Git 状态。
@@ -26,8 +26,9 @@
 | `frontend/src/stores/` | 尚无 | WP6 新增回放 store |
 | `frontend/src/styles/global.css`、`tailwind.config.js` | 颜色、间距、字号、控件 token | WP4 改为设计系统 v2 参数 |
 | `backend/app/api/` | HTTP 路由 | WP3 扩展 |
-| `backend/app/services/demo_data.py` | 旧 Mock 生成（按日、养分类指标、城市坐标） | WP1 替换为 v2 生成器 |
-| `backend/app/services/mvp_data.py` | 场景、地图、趋势、对比与预警查询 | WP1 – WP3 逐步改为调用新模块 |
+| `backend/app/services/mock/` | Mock v2 生成器（WP1） | 参数改 `config.py`，规则同步 `docs/IMPORT_GUIDE.md` |
+| `backend/app/services/aggregation.py` | 小时 → 日聚合（WP1） | 阶段 B 真实数据复用 |
+| `backend/app/services/mvp_data.py` | 场景、地图、趋势、对比与预警查询，已基于 Mock v2 日聚合 | WP3 扩展新接口 |
 | `backend/app/services/database_data.py`、`models/`、`db/`、`alembic/` | 可选持久化 | 阶段 B 扩展 |
 | `backend/app/schemas/`、`core/metric_dictionary.py` | 数据结构与指标字典 | WP1 按 v2 修改 |
 | `backend/tests/` | 后端测试 | WP1 起补"地块性格"和提醒测试 |
@@ -64,4 +65,4 @@
 
 ## 接下来怎么继续
 
-从 `docs/NEXT_ACTION_TODO.md` 的 WP1（Mock 数据 v2）开始。WP4（视觉 token）可以并行。不要在 WP1 – WP3 完成前大改页面，否则页面仍然没有内容可展示。
+WP1 已完成，下一步是 WP2（智能提醒规则引擎）和 WP3（API v2）；WP4（视觉 token）可以并行。不要在 WP2 – WP3 完成前大改页面，否则页面仍然拿不到提醒、设备、生育期等内容。
