@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+
+const charts = await import('../overviewCharts.ts');
+
+const water = {
+  metric_code: 'water_level',
+  metric_name: '田面水位',
+  unit: 'cm',
+  points: [
+    { observed_at: '2025-07-21', value: 3.1, quality_flag: 'normal', batch_id: 'b', data_source_id: 's' },
+    { observed_at: '2025-07-22', value: null, quality_flag: 'missing', batch_id: 'b', data_source_id: 's' },
+  ],
+  target_band: [
+    { date: '2025-07-21', target_code: 'jointing_booting', target_name: '拔节孕穗期', min: 2, max: 6 },
+    { date: '2025-07-22', target_code: 'jointing_booting', target_name: '拔节孕穗期', min: 2, max: 20 },
+  ],
+};
+
+const option = charts.buildWaterLevelOption(water, '2025-07-22');
+const [lower, band, line] = option.series;
+assert.deepEqual(option.xAxis.data, ['2025-07-21', '2025-07-22']);
+// 目标带：下限 + 宽度堆叠
+assert.deepEqual(lower.data, [2, 2]);
+assert.deepEqual(band.data, [4, 18]);
+// 缺失值保持断点，不补 0
+assert.deepEqual(line.data, [3.1, null]);
+// 田面参考线 + 当前日期游标
+assert.deepEqual(line.markLine.data, [{ yAxis: 0 }, { xAxis: '2025-07-22' }]);
+
+// 紧凑模式不显示坐标轴标签与图例
+const compact = charts.buildWaterLevelOption(water, undefined, true);
+assert.equal(compact.legend, undefined);
+assert.deepEqual(compact.series[2].markLine.data, [{ yAxis: 0 }]);
+
+const weather = charts.buildWeatherOption([
+  { metric_code: 'air_temperature', metric_name: '气温', unit: '°C', points: [{ observed_at: '2025-07-19', value: 15.4 }] },
+  { metric_code: 'rainfall', metric_name: '降水量', unit: 'mm', points: [{ observed_at: '2025-07-19', value: 18 }] },
+], '2025-07-19');
+assert.deepEqual(weather.series[0].data, [18]);
+assert.deepEqual(weather.series[1].data, [15.4]);
+assert.deepEqual(weather.series[1].markLine.data, [{ yAxis: 17 }, { xAxis: '2025-07-19' }]);
+
+console.log('overviewCharts service tests passed');

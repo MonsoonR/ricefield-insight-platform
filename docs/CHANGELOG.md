@@ -1,5 +1,29 @@
 # 变更记录
 
+## 2026-11-06（WP6 驾驶舱一屏化与历史回放）
+
+### 新增
+
+- `stores/playback.ts`：回放日期、播放 / 暂停、1× / 2× / 4× 倍速、前后一天、回到默认日、选中地块，供各页共用。
+- `api/twin.ts`：v2 接口请求；`fetchScenarioOverview`、`fetchPlotSummary` 支持日期，`fetchPlotSeries` 支持粒度。
+- 组件 `GrowthStageTimeline`（对照田与选中地块生育期色带、农事标记、每日提醒密度、游标、点击 / 键盘切换日期、播放控制）、`PlotListRail`、`PlotInspector`。
+- 服务 `services/playback.ts`、`services/overviewCharts.ts`（水位 + 目标带 + 田面线；气温 + 降水 + 17 °C 冷害线）及测试 `test:playback`、`test:overview-charts`。
+
+### 修改
+
+- 重写 `OverviewPage.vue`：1440×900 一屏，顶部状态条 + 左地块列表 + 中地图（色阶、设备、提醒高亮、图例、比例尺、着色指标切换）+ 右地块详情 + 底部时间轴与两图；默认选中提醒级别最高的地块；页面统一按已加载完成的日期展示，播放时丢弃过期响应。
+- 后端地图提醒统计改为只计地块级提醒，冷害等场景级提醒不再让全场地块同时高亮（`test_api_v2` 同步）。
+
+### 文档更新
+
+- 同步 `docs/USER_MANUAL.md`（新版驾驶舱说明）、`docs/FRONTEND_GUIDE.md`、`docs/API.md`、`docs/NEXT_ACTION_TODO.md`、`docs/PROJECT_INVENTORY.md`。
+
+### 验证
+
+- 前端 9 组服务测试与构建通过；后端 `test_api_v2` 13 passed。
+- 浏览器 1440×900：驾驶舱无页面滚动，8 个地块完整显示并按水位着色；从 07-22 播放到 07-30、08-03，地图、列表、详情、两图同步变化，07-25 显示 70 mm 暴雨；暂停后核对日期、列表值与详情值一致。375×812：无横向滚动，纵向堆叠。
+- 已知：Cesium 卫星底图首次加载约需 10 秒，加载前地图为浅色兜底。
+
 ## 2026-11-06（WP4 视觉参数与公共组件、WP5 地图层）
 
 ### 修改

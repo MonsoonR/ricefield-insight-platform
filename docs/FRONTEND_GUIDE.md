@@ -46,6 +46,7 @@ Vue 3、TypeScript、Vite、Vue Router、Pinia、Tailwind CSS、shadcn-vue / Rek
 ## 当前实现状态（2026-11-06）
 
 - 六页均可打开，API 联动、过期响应处理、地图选择同步已有测试覆盖（`test:map-page` 等）。
+- WP4 – WP6（2026-11-06）：视觉参数落地；`CesiumMapPanel` 支持 `devices`、`legend`、`legendTitle`、`valueUnit` 属性和内置图层面板 / 比例尺；新增 `stores/playback.ts`（回放日期、播放、倍速、选中地块）、`api/twin.ts`、`services/playback.ts`、`services/overviewCharts.ts`、`services/colorRamp.ts`、`services/mapOverlays.ts`；`components/workbench` 新增 `GrowthStageTimeline`、`PlotListRail`、`PlotInspector`，`components/base` 新增 `ColorRampLegend`、`ReminderCard`。驾驶舱已按设计系统一屏化：数据按"已加载完成的日期"统一展示，播放时请求序号丢弃过期响应。
 - WP1 后：默认指标为田面水位、默认日期 2025-07-22（WP2 由 07-20 调整）；质量标记 `drift` 按"预警"显示；预警页去掉按指标编码臆测的文案，改为按缺失 / 突变 / 漂移描述；画像页指标快照按 v2 字典排序。
 - 与 v2 的主要差距：无回放 store、无时间轴、无设备与提醒展示、地图按质量着色、驾驶舱需滚动、地图页默认无选中。
 - 2026-11-05 浏览器实测截图问题见 `docs/REALIGNMENT_2026-11.md`。

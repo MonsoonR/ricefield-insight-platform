@@ -86,8 +86,11 @@ def active_reminders(day: date) -> list[Reminder]:
 
 
 def plot_reminder_stats(day: date) -> dict[str, tuple[int, str | None]]:
+    """只统计地块级提醒；冷害等场景级环境提醒覆盖全场，放在概览与详情里展示，不在地图上逐块高亮。"""
     stats: dict[str, tuple[int, str | None]] = {}
     for item in active_reminders(day):
+        if item.plot_id is None:
+            continue
         for plot_id in item.affected_plot_ids:
             count, level = stats.get(plot_id, (0, None))
             if level is None or LEVEL_ORDER[item.level] > LEVEL_ORDER[level]:

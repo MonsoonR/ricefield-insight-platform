@@ -68,8 +68,11 @@ def test_map_layer_uses_value_color_ramp_and_reminder_stats(client):
     props = {f["properties"]["plot_code"]: f["properties"] for f in body["layers"][0]["feature_collection"]["features"]}
     assert len({p["fill_color"] for p in props.values()}) >= 5
     assert props["A02"]["value"] < props["A01"]["value"] < props["B02"]["value"]
-    assert props["A02"]["open_reminder_count"] == 2
+    # 只统计地块级提醒：A02 的 W01；场景级冷害提醒不逐块高亮
+    assert props["A02"]["open_reminder_count"] == 1
     assert props["A02"]["max_reminder_level"] == "warning"
+    assert props["A01"]["open_reminder_count"] == 0
+    assert props["B02"]["max_reminder_level"] == "attention"
     assert props["B03"]["stage_code"] == "jointing_booting"
     assert props["A01"]["value_min"] <= props["A01"]["value"] <= props["A01"]["value_max"]
 

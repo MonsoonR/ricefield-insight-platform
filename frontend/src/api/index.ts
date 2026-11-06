@@ -39,9 +39,10 @@ export async function fetchCurrentScenario() {
   return data;
 }
 
-export async function fetchScenarioOverview(scenarioId = 'demo-ricefield-2025') {
+export async function fetchScenarioOverview(scenarioId = 'demo-ricefield-2025', date?: string | null) {
   const { data } = await http.get<ScenarioOverviewResponse>(
     `/scenarios/${encodeURIComponent(scenarioId)}/overview`,
+    { params: date ? { date } : {} },
   );
   return data;
 }
@@ -97,8 +98,11 @@ export async function fetchMapLayers(filters: {
   return data;
 }
 
-export async function fetchPlotSummary(plotId: string) {
-  const { data } = await http.get<PlotSummaryResponse>(`/plots/${encodeURIComponent(plotId)}/summary`);
+export async function fetchPlotSummary(plotId: string, date?: string | null) {
+  const { data } = await http.get<PlotSummaryResponse>(
+    `/plots/${encodeURIComponent(plotId)}/summary`,
+    { params: date ? { date } : {} },
+  );
   return data;
 }
 
@@ -107,8 +111,12 @@ export async function fetchPlotSeries(filters: {
   metricCode?: string;
   startDate?: string | null;
   endDate?: string | null;
+  granularity?: 'day' | 'hour';
 }) {
   const params: Record<string, string> = {};
+  if (filters.granularity) {
+    params.granularity = filters.granularity;
+  }
   if (filters.metricCode) {
     params.metric_code = filters.metricCode;
   }
