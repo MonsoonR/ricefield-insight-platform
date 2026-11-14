@@ -17,7 +17,7 @@ export const STAGE_NAMES: Record<string, string> = {
   maturity: '成熟期',
 };
 const LEVEL_RANK: Record<string, number> = { info: 0, attention: 1, warning: 2, critical: 3 };
-const AXIS_LABEL = { color: '#566760', fontSize: 11 };
+const AXIS_LABEL = { color: '#6B706B', fontSize: 11 };
 
 export interface CategoryStat {
   category: (typeof CATEGORY_ORDER)[number];
@@ -70,7 +70,7 @@ export function buildEvidenceOption(detail: ReminderDetailResponse | undefined):
       axisLabel: { ...AXIS_LABEL, formatter: (value: string) => value.slice(6) },
       axisTick: { show: false },
     },
-    yAxis: { type: 'value', scale: true, name: unit, nameTextStyle: AXIS_LABEL, axisLabel: AXIS_LABEL, splitLine: { lineStyle: { color: '#E4EAE5' } } },
+    yAxis: { type: 'value', scale: true, name: unit, nameTextStyle: AXIS_LABEL, axisLabel: AXIS_LABEL, splitLine: { lineStyle: { color: '#ECEBE6' } } },
     series: [{
       type: 'line',
       symbolSize: 4,

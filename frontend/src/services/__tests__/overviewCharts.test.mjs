@@ -46,4 +46,14 @@ assert.deepEqual(weather.series[1].data, [15.4]);
 assert.deepEqual(pick(weather.series[1].markLine.data), [{ yAxis: 17 }, { xAxis: '2025-07-19' }]);
 assert.equal(weather.series[1].markLine.data[1].label.show, false);
 
+// 通用单指标折线：缺失断开、合理范围底色、当前日期竖线无文字
+const metricLine = charts.buildMetricLineOption(
+  { metric_code: 'air_temperature', metric_name: '气温', unit: '°C', points: [{ observed_at: '2025-07-21', value: 21 }, { observed_at: '2025-07-22', value: null }] },
+  { currentDate: '2025-07-22', normalRange: { min: -10, max: 40 } },
+);
+assert.deepEqual(metricLine.series[0].data, [21, null]);
+assert.deepEqual(metricLine.series[0].markArea.data, [[{ yAxis: -10 }, { yAxis: 40 }]]);
+assert.deepEqual(pick(metricLine.series[0].markLine.data), [{ xAxis: '2025-07-22' }]);
+assert.equal(charts.buildMetricLineOption(undefined).series[0].markArea, undefined);
+
 console.log('overviewCharts service tests passed');

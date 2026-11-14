@@ -52,6 +52,14 @@ function formatTime(value: string) {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
+/* 紧凑版用在面板内部：去掉外框，只留左侧级别色条和底部分隔线，避免"卡片套卡片"（改进思路 C）。 */
+.reminder-card--compact:not(.reminder-card--active) {
+  border-top-color: transparent;
+  border-right-color: transparent;
+  border-radius: 0 var(--rf-radius) var(--rf-radius) 0;
+  background: var(--rf-bg-subtle);
+}
+
 .reminder-card--active {
   border-color: var(--level-line);
   border-left-color: var(--level-color);

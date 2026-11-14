@@ -9,14 +9,20 @@
         <button
           type="button"
           class="plot-rail__item"
-          :class="{ 'is-selected': item.plot_id === selectedPlotId }"
+          :class="{ 'is-selected': item.plot_id === selectedPlotId, 'is-hovered': hoverPlotId && item.plot_id === hoverPlotId }"
           :aria-pressed="item.plot_id === selectedPlotId"
           @click="emit('select', item.plot_id ?? '')"
+          @mouseenter="emit('hover', item.plot_id ?? '')"
+          @mouseleave="emit('hover', '')"
+          @focus="emit('hover', item.plot_id ?? '')"
+          @blur="emit('hover', '')"
         >
           <span class="plot-rail__swatch" :style="{ background: item.fill_color ?? '#CFD6D1' }" />
           <span class="plot-rail__main">
             <strong>{{ item.plot_code }}</strong>
-            <small>{{ item.stage_name ?? '--' }}</small>
+            <!-- 水位图层显示相对目标的状态；其他指标显示生育期（U19）。 -->
+            <small v-if="targetStatus(item)" :class="`is-${targetStatus(item)?.tone}`">{{ targetStatus(item)?.text }}</small>
+            <small v-else>{{ item.stage_name ?? '--' }}</small>
           </span>
           <span class="plot-rail__value">
             {{ formatValue(item.value) }}<small v-if="hasValue(item.value)"> {{ unit }}</small>
@@ -34,17 +40,19 @@
 </template>
 
 <script setup lang="ts">
-import type { MapFeatureProperties } from '@/services/mapAnalysis';
+import { targetStatus, type MapFeatureProperties } from '@/services/mapAnalysis';
 import { reminderMeta } from '@/utils/status';
 
 defineProps<{
   items: MapFeatureProperties[];
   selectedPlotId?: string;
+  /** 地图上悬停的地块，列表同步高亮。 */
+  hoverPlotId?: string;
   metricName: string;
   unit?: string | null;
 }>();
 
-const emit = defineEmits<{ select: [plotId: string] }>();
+const emit = defineEmits<{ select: [plotId: string]; hover: [plotId: string] }>();
 
 function hasValue(value: unknown) {
   return value !== null && value !== undefined && value !== '';
@@ -107,8 +115,14 @@ function formatValue(value: unknown) {
   text-align: left;
 }
 
-.plot-rail__item:hover {
-  background: var(--rf-bg-subtle);
+.plot-rail__item:hover,
+.plot-rail__item.is-hovered {
+  background: var(--rf-bg);
+}
+
+/* 回放时色块和数值平滑过渡（改进思路 G），尊重"减少动态效果"设置（全局已处理）。 */
+.plot-rail__swatch {
+  transition: background-color 0.45s ease;
 }
 
 .plot-rail__item.is-selected {
@@ -138,6 +152,20 @@ function formatValue(value: unknown) {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.plot-rail__main small.is-low {
+  color: #8a6a3f;
+  font-weight: 650;
+}
+
+.plot-rail__main small.is-high {
+  color: var(--rf-water);
+  font-weight: 650;
+}
+
+.plot-rail__main small.is-ok {
+  color: var(--rf-text-soft);
 }
 
 .plot-rail__value {

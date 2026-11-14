@@ -11,6 +11,7 @@ export { default as EChartView } from './EChartView.vue';
 export { default as EmptyState } from './EmptyState.vue';
 export { default as ErrorState } from './ErrorState.vue';
 export { default as FilterBar } from './FilterBar.vue';
+export { default as GlobalStatusBar } from './GlobalStatusBar.vue';
 export { default as LoadingState } from './LoadingState.vue';
 export { default as MetricSelector } from './MetricSelector.vue';
 export { default as MetricValueTag } from './MetricValueTag.vue';

@@ -29,6 +29,10 @@ export interface MapFeatureProperties {
   stage_name?: string | null;
   open_reminder_count?: number;
   max_reminder_level?: 'info' | 'attention' | 'warning' | 'critical' | null;
+  /** 仅田面水位图层：当日目标区间（含低温深水护胎等动态调整）。 */
+  target_min?: number | null;
+  target_max?: number | null;
+  target_name?: string | null;
 }
 
 export interface MapFeature {
@@ -256,4 +260,19 @@ export function getMapApiErrorMessage(error: unknown, fallback: string) {
   }
 
   return fallback;
+}
+
+export interface TargetStatus {
+  tone: 'ok' | 'low' | 'high';
+  text: string;
+}
+
+/** 当日值相对目标区间：在目标内 / 偏低 x / 偏高 x；没有目标带或没有值时返回 null。 */
+export function targetStatus(properties: Pick<MapFeatureProperties, 'value' | 'target_min' | 'target_max'>): TargetStatus | null {
+  const value = typeof properties.value === 'number' ? properties.value : null;
+  const { target_min: min, target_max: max } = properties;
+  if (value === null || min === null || min === undefined || max === null || max === undefined) return null;
+  if (value < min) return { tone: 'low', text: `偏低 ${Number((min - value).toFixed(1))}` };
+  if (value > max) return { tone: 'high', text: `偏高 ${Number((value - max).toFixed(1))}` };
+  return { tone: 'ok', text: '在目标内' };
 }

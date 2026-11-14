@@ -47,6 +47,7 @@ Vue 3、TypeScript、Vite、Vue Router、Pinia、Tailwind CSS、shadcn-vue / Rek
 ## 当前实现状态（2026-11-14）
 
 - 六页均可打开，API 联动、过期响应处理、地图选择同步已有测试覆盖（`test:map-page` 等）。
+- 第二轮界面优化（2026-11-14）：`base/GlobalStatusBar.vue` 顶栏全局状态条（负责初始化季节与默认日期，页面不再放日期控件）；`utils/chartTheme.ts` 全站 ECharts 主题（`EChartView` 以 `CHART_THEME` 初始化）；`utils/labels.ts` 数据来源中文名；`overviewCharts.buildMetricLineOption` 通用单指标折线；`compareView.targetDeviations / mostOffTarget` 偏离目标排行；`mapAnalysis.targetStatus` 相对目标状态；`CesiumMapPanel` 新增 `hoverPlotId` 属性与 `plot-hover` 事件、底图降饱和、填充色渐变；`PlotListRail` 新增 `hoverPlotId` 与 `hover` 事件。设计参数见 `DESIGN_SYSTEM.md`"2026-11-14 视觉调整"。
 - 界面走查修复（2026-11-14，见 `docs/UI_REVIEW_2026-11-14.md`）：`PlotInspector` 为驾驶舱与地图孪生共用的地块详情（新增 `maxReminders`）；`StatusTag` 新增 `quiet`（正常不打彩色标签）；画像页逻辑在 `services/plotProfileView.ts`（`test:plot-profile-view`）；`CesiumMapPanel` 初始取景改为按 `collectLonLatPoints` 算包围球同步设置相机，不再依赖 `viewer.zoomTo(dataSource)`；`overviewCharts` 的参考线每条自带标签，当前日期竖线不显示文字。
 - WP11（2026-11-14）：驾驶舱、地块画像的"导出报告"（`ReportExportButton` → `printReport`）与打印页眉（`ReportHeader`）；`EChartView` 新增 `saveName` 属性（保存图片按钮），进入 / 退出打印模式时无动画重绘；`CesiumMapPanel` 打印时以画布快照代替 WebGL 画布；`main.ts` 调用 `installPrintMode()` 让 Ctrl+P 也进入打印模式。文件名与页眉字段在 `services/reportExport.ts`（`test:report-export`）。
 - WP9、WP10（2026-11-06）：指标对比页以多地块趋势叠加为主图（日 / 小时粒度、时间轴取各地块并集），排行图支持"数值 / 与均值差"，逻辑在 `services/compareView.ts`；预警分析页改名"预警提醒"，数据改用 `/api/reminders`、`/api/reminders/{id}`，类别统计、排序、阈值解析和证据图在 `services/reminderView.ts`；系统说明页的规则表、指标字典、设备清单全部来自 API。前端已删除 `fetchWarnings`、`WarningsResponse` 类型和只剩测试在用的 `services/twinAnalysis.ts`。

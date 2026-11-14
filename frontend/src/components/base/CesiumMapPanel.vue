@@ -81,6 +81,7 @@ import {
 } from 'lucide-vue-next';
 import {
   BoundingSphere,
+  CallbackProperty,
   Cartographic,
   Cartesian2,
   Cartesian3,
@@ -125,6 +126,8 @@ const props = withDefaults(
     featureCollection: MapFeatureCollection;
     loading?: boolean;
     selectedPlotId?: string;
+    /** 外部（如地块列表）悬停的地块，地图上加一圈浅色描边（改进思路 G）。 */
+    hoverPlotId?: string;
     showBoundaries?: boolean;
     showMetricLayer?: boolean;
     showWarnings?: boolean;
@@ -140,6 +143,7 @@ const props = withDefaults(
     height: 520,
     loading: false,
     selectedPlotId: undefined,
+    hoverPlotId: undefined,
     showBoundaries: true,
     showMetricLayer: true,
     showWarnings: true,
@@ -154,6 +158,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'plot-click': [properties: MapFeatureProperties];
+  'plot-hover': [plotId: string];
   'imagery-error': [message: string];
 }>();
 
@@ -162,6 +167,9 @@ const snapshotRef = ref<HTMLImageElement>();
 const viewer = shallowRef<Viewer>();
 let unregisterPrintPreparer: (() => void) | undefined;
 let unregisterPrintMode: (() => void) | undefined;
+let hoverFrameId = 0;
+let pendingHoverPosition: Cartesian2 | undefined;
+let lastHoverPlotId = '';
 const dataSource = shallowRef<GeoJsonDataSource>();
 const imageryError = ref('');
 const polygonAlpha = computed(() => (layerState.translucent ? 0.6 : 1));
@@ -232,8 +240,8 @@ onMounted(async () => {
   });
 
   // 底图失败时显示浅色兜底，而不是黑屏 / 深色。
-  viewer.value.scene.globe.baseColor = Color.fromCssColorString('#DCE5DF');
-  viewer.value.scene.backgroundColor = Color.fromCssColorString('#EEF2EF');
+  viewer.value.scene.globe.baseColor = Color.fromCssColorString('#E4E3DD');
+  viewer.value.scene.backgroundColor = Color.fromCssColorString('#EFEEE9');
   viewer.value.scene.screenSpaceCameraController.enableTilt = false;
   viewer.value.scene.screenSpaceCameraController.enableRotate = true;
   viewer.value.camera.percentageChanged = 0.05;
@@ -255,6 +263,24 @@ onMounted(async () => {
   clickHandler.setInputAction((movement: ScreenSpaceEventHandler.PositionedEvent) => {
     selectFeatureAtPosition(movement.position);
   }, ScreenSpaceEventType.LEFT_CLICK);
+  // 悬停联动（改进思路 G）：鼠标移过地块时通知外部，用几何判断代替逐帧 drillPick，开销小。
+  clickHandler.setInputAction((movement: ScreenSpaceEventHandler.MotionEvent) => {
+    pendingHoverPosition = movement.endPosition;
+    if (!hoverFrameId) {
+      hoverFrameId = window.requestAnimationFrame(() => {
+        hoverFrameId = 0;
+        if (!pendingHoverPosition) return;
+        const plotId = getFeaturePropertiesAtPosition(pendingHoverPosition)?.plot_id ?? '';
+        if (plotId !== lastHoverPlotId) {
+          lastHoverPlotId = plotId;
+          emit('plot-hover', plotId);
+          if (viewer.value && !viewer.value.isDestroyed()) {
+            viewer.value.scene.canvas.style.cursor = plotId ? 'pointer' : '';
+          }
+        }
+      });
+    }
+  }, ScreenSpaceEventType.MOUSE_MOVE);
 
   void renderGeoJson();
 });
@@ -272,6 +298,10 @@ onBeforeUnmount(() => {
   if (resizeFrameId) {
     window.cancelAnimationFrame(resizeFrameId);
     resizeFrameId = 0;
+  }
+  if (hoverFrameId) {
+    window.cancelAnimationFrame(hoverFrameId);
+    hoverFrameId = 0;
   }
   clearDataSource();
   clickHandler?.destroy();
@@ -292,6 +322,14 @@ watch(
   () => props.height,
   () => {
     scheduleViewerResize();
+  },
+);
+
+// 悬停只重画描边，不重算填充。
+watch(
+  () => props.hoverPlotId,
+  () => {
+    renderOutlines();
   },
 );
 
@@ -380,7 +418,11 @@ async function setupImageryLayer() {
         : new UrlTemplateImageryProvider({ url: publicSatelliteUrl, enablePickFeatures: false });
 
     viewer.value.imageryLayers.removeAll();
-    viewer.value.imageryLayers.addImageryProvider(provider);
+    const imagery = viewer.value.imageryLayers.addImageryProvider(provider);
+    // 底图降饱和、提亮（改进思路 F 轻量版）：让卫星图退到背景，地块色阶更突出，也不再像浅色页面上的一个深色洞。
+    imagery.saturation = 0.35;
+    imagery.brightness = 1.4;
+    imagery.contrast = 0.85;
     imageryError.value = '';
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -446,11 +488,32 @@ function applyEntityStyles() {
       ? 0.16
       : Math.min(Math.max(baseAlpha * polygonAlpha.value + (isSelected ? 0.12 : 0), 0.08), 0.85);
 
-    polygon.material = new ColorMaterialProperty(
+    polygon.material = fillMaterial(
+      properties.plot_id ?? '',
       Color.fromCssColorString(warningMuted ? '#d1d5db' : style.fillColor).withAlpha(alpha),
     );
     polygon.outline = new ConstantProperty(false);
   });
+}
+
+const lastFillByPlot = new Map<string, Color>();
+const FILL_TRANSITION_MS = 450;
+
+/**
+ * 地块填充色渐变（改进思路 G）：回放换日期时从上一次的颜色过渡到新颜色；
+ * 颜色没变或系统开启"减少动态效果"时直接使用目标色。
+ */
+function fillMaterial(plotId: string, target: Color) {
+  const from = plotId ? lastFillByPlot.get(plotId) : undefined;
+  if (plotId) lastFillByPlot.set(plotId, target);
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!from || reduceMotion || Color.equals(from, target)) return new ColorMaterialProperty(target);
+  const start = performance.now();
+  const scratch = new Color();
+  return new ColorMaterialProperty(new CallbackProperty(() => {
+    const t = Math.min((performance.now() - start) / FILL_TRANSITION_MS, 1);
+    return Color.lerp(from, target, t, scratch);
+  }, false));
 }
 
 function renderMapOverlays() {
@@ -473,6 +536,7 @@ function renderOutlines() {
   props.featureCollection.features.forEach((feature) => {
     const style = resolvePlotVisualStyle(feature.properties);
     const isSelected = feature.properties.plot_id === props.selectedPlotId;
+    const isHovered = !isSelected && Boolean(props.hoverPlotId) && feature.properties.plot_id === props.hoverPlotId;
     const visualStatus = resolvePlotVisualStatus(feature.properties);
     const warningMuted = visualStatus === 'abnormal' && !showReminderLayer.value;
     const reminderLevel = showReminderLayer.value ? feature.properties.max_reminder_level : null;
@@ -482,16 +546,16 @@ function renderOutlines() {
 
     rings.forEach((ring) => {
       const positions = Cartesian3.fromDegreesArray(ring.flatMap(([lng, lat]) => [lng, lat]));
-      if (isSelected || reminderAlert || (style.pulse && !warningMuted)) {
-        const glowColor = isSelected ? '#FFFFFF' : reminderColor ?? style.outlineColor;
+      if (isSelected || isHovered || reminderAlert || (style.pulse && !warningMuted)) {
+        const glowColor = isSelected || isHovered ? '#FFFFFF' : reminderColor ?? style.outlineColor;
         const glow = viewer.value?.entities.add({
           properties: feature.properties,
           polyline: {
             positions,
             clampToGround: new ConstantProperty(true),
-            width: isSelected ? 9 : 7,
+            width: isSelected ? 9 : isHovered ? 8 : 7,
             material: new ColorMaterialProperty(
-              Color.fromCssColorString(glowColor).withAlpha(isSelected ? 0.45 : 0.35),
+              Color.fromCssColorString(glowColor).withAlpha(isSelected ? 0.45 : isHovered ? 0.3 : 0.35),
             ),
           },
         });
@@ -910,10 +974,9 @@ function resolveCssColor(value: string): string {
 <style scoped>
 .map-panel {
   overflow: hidden;
-  border: 1px solid rgba(12, 45, 33, 0.10);
+  border: 1px solid var(--rf-border);
   border-radius: var(--rf-radius-map);
-  background: #dce5df;
-  box-shadow: var(--rf-shadow-soft);
+  background: #e7e6e0;
 }
 
 .map-panel__layers {
@@ -998,7 +1061,7 @@ function resolveCssColor(value: string): string {
   position: relative;
   overflow: hidden;
   min-width: 0;
-  background: #10291f;
+  background: #e7e6e0;
 }
 
 

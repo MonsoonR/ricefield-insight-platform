@@ -133,6 +133,10 @@ export interface MapFeatureProperties {
   stage_name?: string | null;
   open_reminder_count?: number;
   max_reminder_level?: ReminderLevel | null;
+  /** 仅田面水位图层：当日目标区间（含低温深水护胎等动态调整）。 */
+  target_min?: number | null;
+  target_max?: number | null;
+  target_name?: string | null;
 }
 
 export interface MapFeature {

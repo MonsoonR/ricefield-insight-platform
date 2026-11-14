@@ -1,7 +1,7 @@
 <template>
   <PageContainer
     :title="pageTitle"
-    description="全面了解单个地块的基础信息、指标状态与变化趋势。"
+    description="一块田的生育进度、水分管理、指标、提醒与农事。"
   >
     <template #actions>
       <ReportExportButton :file-name="reportFileName" :disabled="!summary || loading" />
@@ -187,7 +187,7 @@
       <section class="warnings-panel panel">
         <header class="warnings-panel__header">
           <h3 class="section-title">提醒历史</h3>
-          <RouterLink to="/warnings" class="rf-action-link no-print">预警提醒页</RouterLink>
+          <RouterLink to="/warnings" class="rf-action-link no-print">查看全部提醒</RouterLink>
         </header>
         <p class="plot-history__summary">
           截至 {{ asOfDate || '季末' }} 共 {{ plotReminders.length }} 条：
@@ -254,7 +254,7 @@ import {
   SelectControl,
   StatusTag,
 } from '@/components/base';
-import { buildWaterManagementOption } from '@/services/overviewCharts';
+import { buildMetricLineOption, buildWaterManagementOption } from '@/services/overviewCharts';
 import { buildGrowthProgressOption } from '@/services/plotProfileCharts';
 import {
   deviceLabel,
@@ -268,6 +268,7 @@ import {
 import { buildExportFileName } from '@/services/reportExport';
 import { usePlaybackStore } from '@/stores/playback';
 import { reminderCategoryLabel, reminderMeta, type ReminderCategoryCode } from '@/utils/status';
+import { shortBatchId, sourceLabel } from '@/utils/labels';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
@@ -497,49 +498,14 @@ const routineCounts = computed(() => ({
   drainage: plotEvents.value.filter((event) => event.event_type === 'drainage').length,
 }));
 
+/** 其他指标：与地图孪生页共用 buildMetricLineOption，参考元素画法与水位图一致（改进思路 D）。 */
 const trendLineOption = computed<EChartsOption>(() => {
-  const metric = activeSeries.value;
   const metricDef = metrics.value.find((m) => m.metric_code === selectedTrendMetric.value);
-  const normalRange = metricDef?.normal_range;
-
-  const markArea = (normalRange?.min != null && normalRange?.max != null)
-    ? { data: [[{ yAxis: normalRange.min }, { yAxis: normalRange.max }] as [{ yAxis: number }, { yAxis: number }]], itemStyle: { color: 'rgba(22, 163, 106, 0.06)' }, silent: true }
-    : undefined;
-
-  return {
-    tooltip: { trigger: 'axis', backgroundColor: '#fff', borderColor: '#edf2ef', textStyle: { color: '#1f2937' } },
-    grid: { top: 32, right: 24, bottom: 36, left: 48 },
-    xAxis: {
-      type: 'category',
-      data: trendPoints.value.map((p) => p.observed_at),
-      boundaryGap: false,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { color: '#6b7280' },
-    },
-    yAxis: {
-      type: 'value',
-      name: metric?.unit ?? '',
-      nameTextStyle: { color: '#9ca3af' },
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { lineStyle: { color: '#edf2ef' } },
-      axisLabel: { color: '#9ca3af' },
-    },
-    series: [{
-      name: metric?.metric_name ?? '指标',
-      type: 'line',
-      smooth: true,
-      symbolSize: 6,
-      lineStyle: { width: 2.5, color: '#15905d' },
-      itemStyle: { color: '#15905d' },
-      areaStyle: { color: 'rgba(21, 144, 93, 0.10)' },
-      data: trendPoints.value.map((p) => toNumber(p.value)),
-      markArea,
-    }],
-  };
+  return buildMetricLineOption(
+    activeSeries.value ? { ...activeSeries.value, points: trendPoints.value } : undefined,
+    { currentDate: asOfDate.value || undefined, normalRange: metricDef?.normal_range ?? null },
+  );
 });
-
 const reminderCountsByCategory = computed(() => {
   const counts: Record<string, number> = {};
   plotReminders.value.forEach((item) => { counts[item.category] = (counts[item.category] ?? 0) + 1; });
@@ -598,6 +564,11 @@ onMounted(async () => {
   await initialize();
 });
 
+// 日期统一由顶栏切换：换日期后按新日期重新加载摘要、提醒与农事（U17）。
+watch(asOfDate, (date, previous) => {
+  if (date && date !== previous && plots.value.length) void loadPlot();
+});
+
 watch(
   () => route.params.plotId,
   async (plotId) => {
@@ -630,9 +601,12 @@ async function initialize() {
   }
 }
 
+let plotRequestSeq = 0;
+
 async function loadPlot() {
   const requestPlan = buildPlotDetailRequestPlan(selectedPlotId.value);
   if (!requestPlan) return;
+  const seq = ++plotRequestSeq;
   loading.value = true;
   error.value = '';
   plotNotFound.value = false;
@@ -644,6 +618,8 @@ async function loadPlot() {
       fetchReminders({ plotId: requestPlan.summaryPlotId, endDate: asOfDate.value || undefined }),
       fetchFarmEvents({ plotId: requestPlan.summaryPlotId, endDate: asOfDate.value || undefined }),
     ]);
+    // 回放时日期变化很快，只采用最后一次请求的结果。
+    if (seq !== plotRequestSeq) return;
     summary.value = summaryData;
     series.value = seriesData;
     growth.value = growthData;
@@ -655,13 +631,14 @@ async function loadPlot() {
       selectedTrendMetric.value = nextMetric.metric_code;
     }
   } catch (currentError) {
+    if (seq !== plotRequestSeq) return;
     summary.value = undefined;
     series.value = undefined;
     const message = getApiErrorMessage(currentError, '地块画像加载失败。');
     error.value = message;
     plotNotFound.value = message.includes('未找到地块');
   } finally {
-    loading.value = false;
+    if (seq === plotRequestSeq) loading.value = false;
   }
 }
 
@@ -685,21 +662,6 @@ function toNumber(value: number | string | null): number | null {
   return null;
 }
 
-const SOURCE_LABELS: Array<[string, string]> = [
-  ['field-node', '模拟田间节点'],
-  ['weather', '模拟气象站'],
-  ['survey', '模拟田间调查'],
-  ['lab', '模拟土壤化验'],
-  ['derived', '派生计算'],
-];
-
-function sourceLabel(value?: string | null) {
-  if (!value) return '--';
-  const matched = SOURCE_LABELS.find(([key]) => value.includes(key));
-  if (matched) return matched[1];
-  if (value.includes('mock') || value.includes('simulated') || value.includes('demo')) return '模拟数据';
-  return value;
-}
 
 function mergeQualityFlag(current: string, next: string) {
   const order: Record<string, number> = { normal: 0, missing: 1, drift: 2, outlier: 3, error: 4 };
@@ -1265,7 +1227,30 @@ html.rf-print .plot-water-row {
 }
 
 html.rf-print .plot-water-row :deep(.echart-view) {
-  height: 230px !important;
+  height: 170px !important;
+}
+
+/* 压缩页数：生育进度图压低，第一页放下身份栏、生育进度与水分管理。 */
+html.rf-print .plot-growth :deep(.echart-view) {
+  height: 130px !important;
+}
+
+html.rf-print .plot-growth .section-subtitle {
+  display: none;
+}
+
+html.rf-print .plot-water-row .section-subtitle,
+html.rf-print .plot-trend .plot-history__note {
+  display: none;
+}
+
+html.rf-print .plot-metrics {
+  break-before: page;
+  break-inside: auto;
+}
+
+html.rf-print .metric-group {
+  break-inside: avoid;
 }
 
 html.rf-print .plot-trend__header h3 {
@@ -1304,8 +1289,16 @@ html.rf-print .plot-bottom-grid > :first-child {
 }
 
 html.rf-print .plot-growth,
-html.rf-print .plot-metrics,
 html.rf-print .warnings-panel,
 html.rf-print .plot-note-panel {
   break-inside: avoid;
+}
+
+html.rf-print .plot-summary,
+html.rf-print .plot-growth,
+html.rf-print .plot-water,
+html.rf-print .plot-trend,
+html.rf-print .plot-metrics {
+  padding-top: 10px;
+  padding-bottom: 10px;
 }</style>

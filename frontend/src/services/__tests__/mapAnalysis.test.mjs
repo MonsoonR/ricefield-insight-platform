@@ -181,4 +181,11 @@ assert.equal(mapAnalysis.trendSeriesForMetric({
   series: [],
 }, 'chlorophyll'), undefined);
 
+// 相对目标区间的状态（驾驶舱地块列表用）
+assert.deepEqual(mapAnalysis.targetStatus({ value: 14.7, target_min: 2, target_max: 6 }), { tone: 'high', text: '偏高 8.7' });
+assert.deepEqual(mapAnalysis.targetStatus({ value: 0.9, target_min: 2, target_max: 6 }), { tone: 'low', text: '偏低 1.1' });
+assert.deepEqual(mapAnalysis.targetStatus({ value: 9, target_min: 2, target_max: 20 }), { tone: 'ok', text: '在目标内' });
+assert.equal(mapAnalysis.targetStatus({ value: null, target_min: 2, target_max: 6 }), null);
+assert.equal(mapAnalysis.targetStatus({ value: 3 }), null);
+
 console.log('mapAnalysis service tests passed');

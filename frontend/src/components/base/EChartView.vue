@@ -21,6 +21,7 @@ import { ImageDown } from 'lucide-vue-next';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { buildExportFileName } from '@/services/reportExport';
+import { CHART_THEME } from '@/utils/chartTheme';
 import { downloadDataUrl, onPrintModeChange } from '@/utils/printReport';
 
 const emit = defineEmits<{
@@ -59,7 +60,7 @@ onMounted(() => {
   if (!chartRef.value) {
     return;
   }
-  chart = init(chartRef.value);
+  chart = init(chartRef.value, CHART_THEME);
   chart.on('click', handleChartClick);
   chart.setOption(props.option, true);
   resizeObserver = new ResizeObserver(() => chart?.resize());

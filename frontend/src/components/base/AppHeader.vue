@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import AppSidebar from './AppSidebar.vue';
+import GlobalStatusBar from './GlobalStatusBar.vue';
 const route = useRoute();
 const menuOpen = ref(false);
 const title = computed(() => String(route.meta.title || '稻田智研平台'));
@@ -23,13 +24,13 @@ watch(() => route.fullPath, () => { menuOpen.value = false; });
           <AppSidebar class="w-full border-0" />
         </SheetContent>
       </Sheet>
-      <span class="hidden sm:inline">工作空间</span>
-      <span class="hidden text-[var(--rf-border)] sm:inline" aria-hidden="true">/</span>
-      <span class="truncate text-[var(--rf-text)]">{{ title }}</span>
+      <span class="hidden xl:inline">工作空间</span>
+      <span class="hidden text-[var(--rf-border)] xl:inline" aria-hidden="true">/</span>
+      <span class="hidden truncate text-[var(--rf-text)] sm:inline">{{ title }}</span>
     </div>
-    <div class="flex shrink-0 items-center gap-4">
-      <span class="hidden items-center gap-2 text-xs text-[var(--rf-text-muted)] sm:inline-flex"><i class="size-1.5 rounded-full bg-[var(--rf-primary)]" />程序生成 · 演示场景</span>
-      <RouterLink to="/system-docs" aria-label="查看系统说明" class="grid size-8 place-items-center rounded-md text-[var(--rf-text-muted)] hover:bg-[var(--rf-primary-soft)]"><CircleHelp class="size-[18px]" /></RouterLink>
+    <div class="flex min-w-0 shrink items-center gap-3">
+      <GlobalStatusBar />
+      <RouterLink to="/system-docs" aria-label="查看系统说明" class="hidden size-8 shrink-0 place-items-center rounded-md text-[var(--rf-text-muted)] hover:bg-[var(--rf-primary-soft)] sm:grid"><CircleHelp class="size-[18px]" /></RouterLink>
     </div>
   </header>
 </template>

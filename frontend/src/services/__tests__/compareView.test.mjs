@@ -61,4 +61,27 @@ assert.deepEqual(hourly.series[1].data, [null, null, 7]);
 assert.deepEqual(hourly.series[0].markArea.data, [[{ xAxis: '2025-07-22 00:00' }, { xAxis: '2025-07-22 01:00' }]]);
 assert.equal(hourly.series[0].markLine, undefined);
 
+// 偏离目标区间：低于下限为负、高于上限为正、区间内为 0；缺目标带的不计
+const targetTrend = {
+  metric_code: 'water_level', metric_name: '田面水位', unit: 'cm', granularity: 'day',
+  items: [
+    { plot_id: 'p-B02', plot_code: 'B02', series: { points: [], target_band: [{ date: '2025-07-22', min: 2, max: 6, target_name: '拔节孕穗期' }] } },
+    { plot_id: 'p-A01', plot_code: 'A01', series: { points: [], target_band: [{ date: '2025-07-22', min: 2, max: 20, target_name: '拔节孕穗期' }] } },
+    { plot_id: 'p-A02', plot_code: 'A02', series: { points: [], target_band: [{ date: '2025-07-22', min: 5, max: 8, target_name: '拔节孕穗期' }] } },
+  ],
+};
+const targets = view.targetDeviations(rows, targetTrend, '2025-07-22');
+assert.equal(targets.get('p-B02').deviation, 8.7);
+assert.equal(targets.get('p-A01').deviation, 0);
+assert.equal(targets.get('p-A02').deviation, -1);
+assert.equal(targets.has('p-A03'), false);
+assert.equal(view.mostOffTarget(targets), 'p-B02');
+assert.equal(view.mostOffTarget(new Map()), undefined);
+
+const targetRanking = view.buildRankingOption(rows, 'target', null, 'cm', targets);
+assert.deepEqual(targetRanking.xAxis.data, ['B02', 'A02', 'A01', 'A03']);
+assert.equal(targetRanking.series[0].data[0].itemStyle.color, '#2B7FB8');
+assert.equal(targetRanking.series[0].data[1].itemStyle.color, '#C99A2E');
+assert.equal(targetRanking.series[0].data[2].itemStyle.color, '#2E8B57');
+
 console.log('compareView service tests passed');

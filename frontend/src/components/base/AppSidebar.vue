@@ -13,11 +13,29 @@ const items = getTwinNavigationItems().map((item, index) => ({ ...item, icon: ic
     </RouterLink>
     <nav aria-label="主导航" class="flex flex-1 flex-col gap-2">
       <RouterLink v-for="item in items" :key="item.path" :to="item.path"
-        class="flex min-h-11 items-center gap-3 rounded-md px-3 py-3 text-[13px] font-medium text-[var(--rf-text-muted)] transition-colors hover:bg-[var(--rf-bg)] hover:text-[var(--rf-primary)] [&.router-link-active]:bg-[var(--rf-primary-soft)] [&.router-link-active]:text-[var(--rf-primary-dark)]">
+        class="nav-item relative flex min-h-11 items-center gap-3 rounded-md px-3 py-3 text-[13px] font-medium text-[var(--rf-text-muted)] transition-colors hover:bg-[var(--rf-bg)] hover:text-[var(--rf-text)] [&.router-link-active]:bg-[var(--rf-bg)] [&.router-link-active]:font-semibold [&.router-link-active]:text-[var(--rf-text)]">
         <component :is="item.icon" class="size-[18px] shrink-0" :stroke-width="1.6" />
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
-    <div class="border-t border-[var(--rf-border-soft)] px-3 pt-5 text-[11px] leading-6 text-[var(--rf-text-soft)]">模拟演示数据<br>边界与观测由程序生成</div>
+    <div class="border-t border-[var(--rf-border-soft)] px-3 pt-4 text-[11px] leading-5 text-[var(--rf-text-soft)]">大创 · 毕业设计<br>水分管理与生育期孪生</div>
   </aside>
 </template>
+
+<style scoped>
+/* 选中态：中性底色 + 左侧主色短竖条，主绿只做标记，不铺大面积（改进思路 B）。 */
+.nav-item.router-link-active::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--rf-primary);
+  content: '';
+}
+
+.nav-item.router-link-active :deep(svg) {
+  color: var(--rf-primary);
+}
+</style>

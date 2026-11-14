@@ -4,7 +4,7 @@ import type { EChartsOption } from 'echarts';
 
 import type { GrowthStagesResponse } from '@/types/api';
 
-const AXIS_LABEL = { color: '#566760', fontSize: 11 };
+const AXIS_LABEL = { color: '#6B706B', fontSize: 11 };
 
 /** 与 services/playback.ts 的 STAGE_COLORS 一致（测试中校验）。 */
 export const GROWTH_STAGE_COLORS: Record<string, string> = {
@@ -48,7 +48,7 @@ export function buildGrowthProgressOption(data: GrowthStagesResponse | undefined
       axisLabel: { ...AXIS_LABEL, formatter: (value: string) => value.slice(5) },
       axisTick: { show: false },
     },
-    yAxis: { type: 'value', name: '°C·d', nameTextStyle: AXIS_LABEL, axisLabel: AXIS_LABEL, splitLine: { lineStyle: { color: '#E4EAE5' } } },
+    yAxis: { type: 'value', name: '°C·d', nameTextStyle: AXIS_LABEL, axisLabel: AXIS_LABEL, splitLine: { lineStyle: { color: '#ECEBE6' } } },
     series: [
       {
         name: '有效积温',

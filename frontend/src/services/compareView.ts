@@ -17,8 +17,47 @@ export interface RegionStat {
   max: { value: number; plot: string } | null;
 }
 
-const PALETTE = ['#247452', '#2B7FB8', '#C99A2E', '#D9622B', '#1F9D8B', '#7C3AED', '#8A6A3F', '#6B7280'];
-const AXIS_LABEL = { color: '#566760', fontSize: 11 };
+/** 8 块田的分类色：色相拉开，避免几种相近的绿 / 青难以区分。 */
+const PALETTE = ['#2B7FB8', '#D9622B', '#2E8B57', '#8E5BB5', '#C99A2E', '#17A2B8', '#C0392B', '#6B7280'];
+
+export interface TargetDeviation {
+  min: number;
+  max: number;
+  name: string;
+  /** 低于下限为负、高于上限为正、在区间内为 0。 */
+  deviation: number;
+}
+
+/** 按趋势数据里每块田当天的目标带，算当日值偏离目标区间多少（只对有目标带的指标，如田面水位）。 */
+export function targetDeviations(
+  rows: Array<{ plot_id: string; numeric: number | null }>,
+  trend: TrendCompareResponse | undefined,
+  date: string | undefined,
+): Map<string, TargetDeviation> {
+  const result = new Map<string, TargetDeviation>();
+  if (!trend || !date) return result;
+  rows.forEach((row) => {
+    const band = trend.items.find((item) => item.plot_id === row.plot_id)?.series.target_band?.find((item) => item.date === date);
+    if (!band || row.numeric === null) return;
+    const deviation = row.numeric < band.min ? row.numeric - band.min : row.numeric > band.max ? row.numeric - band.max : 0;
+    result.set(row.plot_id, { min: band.min, max: band.max, name: band.target_name, deviation: Number(deviation.toFixed(2)) });
+  });
+  return result;
+}
+
+/** 偏离目标最大的地块（都在区间内时返回 undefined），用于默认高亮。 */
+export function mostOffTarget(deviations: Map<string, TargetDeviation>): string | undefined {
+  let best: string | undefined;
+  let bestAbs = 0;
+  deviations.forEach((value, plotId) => {
+    if (Math.abs(value.deviation) > bestAbs) {
+      bestAbs = Math.abs(value.deviation);
+      best = plotId;
+    }
+  });
+  return best;
+}
+const AXIS_LABEL = { color: '#6B706B', fontSize: 11 };
 
 function toNumber(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -91,7 +130,7 @@ export function buildTrendCompareOption(
     color: PALETTE,
     grid: { left: 46, right: 18, top: 46, bottom: 28 },
     tooltip: { trigger: 'axis' },
-    legend: { top: 0, type: 'scroll', textStyle: { fontSize: 11, color: '#566760' }, itemWidth: 14, itemHeight: 8 },
+    legend: { top: 0, type: 'scroll', textStyle: { fontSize: 11, color: '#6B706B' }, itemWidth: 14, itemHeight: 8 },
     xAxis: {
       type: 'category',
       data: keys,
@@ -99,7 +138,7 @@ export function buildTrendCompareOption(
       axisLabel: { ...AXIS_LABEL, formatter: (value: string) => value.slice(5) },
       axisTick: { show: false },
     },
-    yAxis: { type: 'value', name: data?.unit ?? '', scale: true, nameTextStyle: AXIS_LABEL, axisLabel: AXIS_LABEL, splitLine: { lineStyle: { color: '#E4EAE5' } } },
+    yAxis: { type: 'value', name: data?.unit ?? '', scale: true, nameTextStyle: AXIS_LABEL, axisLabel: AXIS_LABEL, splitLine: { lineStyle: { color: '#ECEBE6' } } },
     series: items.map((item, index): LineSeriesOption => {
       const dimmed = Boolean(highlightPlotId) && item.plot_id !== highlightPlotId;
       const values = new Map(item.series.points.map((point) => [pointKey(point, hourly), toNumber(point.value)]));
@@ -118,7 +157,16 @@ export function buildTrendCompareOption(
   };
 }
 
-export function buildRankingOption(rows: RankedRow[], mode: 'value' | 'deviation', scaleHint?: NumberRange | null, unit = ''): EChartsOption {
+export type RankingMode = 'value' | 'deviation' | 'target';
+
+export function buildRankingOption(
+  rows: RankedRow[],
+  mode: RankingMode,
+  scaleHint?: NumberRange | null,
+  unit = '',
+  targets: Map<string, TargetDeviation> = new Map(),
+): EChartsOption {
+  if (mode === 'target') return buildTargetRankingOption(rows, targets, unit);
   const sorted = [...rows].sort((a, b) => (b.numeric ?? -Infinity) - (a.numeric ?? -Infinity));
   const values = sorted.map((row) => (mode === 'value' ? row.numeric : row.diff));
   return {
@@ -131,7 +179,7 @@ export function buildRankingOption(rows: RankedRow[], mode: 'value' | 'deviation
       name: mode === 'value' ? unit : `与均值差（${unit}）`,
       nameTextStyle: AXIS_LABEL,
       axisLabel: AXIS_LABEL,
-      splitLine: { lineStyle: { color: '#E4EAE5' } },
+      splitLine: { lineStyle: { color: '#ECEBE6' } },
       min: mode === 'value' ? scaleHint?.min : undefined,
       max: mode === 'value' ? scaleHint?.max : undefined,
     },
@@ -148,6 +196,52 @@ export function buildRankingOption(rows: RankedRow[], mode: 'value' | 'deviation
       markLine: mode === 'deviation'
         ? { symbol: 'none', silent: true, label: { show: false }, lineStyle: { color: '#8A6A3F' }, data: [{ yAxis: 0 }] }
         : undefined,
+    }],
+  };
+}
+
+/** 偏离目标区间：按偏离幅度从大到小排；低于下限用土黄、高于上限用水蓝、在区间内用绿色短柱。 */
+function buildTargetRankingOption(rows: RankedRow[], targets: Map<string, TargetDeviation>, unit: string): EChartsOption {
+  const sorted = [...rows].sort((a, b) =>
+    Math.abs(targets.get(b.plot_id)?.deviation ?? 0) - Math.abs(targets.get(a.plot_id)?.deviation ?? 0)
+    || a.plot_code.localeCompare(b.plot_code));
+  return {
+    animation: false,
+    grid: { left: 46, right: 18, top: 16, bottom: 28 },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params) => {
+        const item = (Array.isArray(params) ? params[0] : params) as { dataIndex: number };
+        const row = sorted[item.dataIndex];
+        const target = targets.get(row.plot_id);
+        if (!target) return `${row.plot_code}：无目标区间`;
+        const state = target.deviation < 0 ? `低于下限 ${Math.abs(target.deviation)} ${unit}` : target.deviation > 0 ? `高于上限 ${target.deviation} ${unit}` : '在目标内';
+        return `${row.plot_code}：${row.numeric} ${unit}<br>目标 ${target.min} ~ ${target.max} ${unit}（${target.name}）<br>${state}`;
+      },
+    },
+    xAxis: { type: 'category', data: sorted.map((row) => row.plot_code), axisLabel: AXIS_LABEL, axisTick: { show: false } },
+    yAxis: {
+      type: 'value',
+      name: `偏离目标（${unit}）`,
+      nameTextStyle: AXIS_LABEL,
+      axisLabel: AXIS_LABEL,
+      splitLine: { lineStyle: { color: '#ECEBE6' } },
+    },
+    series: [{
+      type: 'bar',
+      barMaxWidth: 26,
+      data: sorted.map((row) => {
+        const deviation = targets.get(row.plot_id)?.deviation ?? null;
+        return {
+          // 在区间内画一根很短的绿柱，表示"已比较、无偏离"，而不是缺数据。
+          value: deviation === 0 ? 0.05 : deviation,
+          itemStyle: {
+            color: deviation === null ? '#D1D5DB' : deviation < 0 ? '#C99A2E' : deviation > 0 ? '#2B7FB8' : '#2E8B57',
+            borderRadius: [3, 3, 3, 3],
+          },
+        };
+      }),
+      markLine: { symbol: 'none', silent: true, label: { show: false }, lineStyle: { color: '#8A6A3F' }, data: [{ yAxis: 0 }] },
     }],
   };
 }

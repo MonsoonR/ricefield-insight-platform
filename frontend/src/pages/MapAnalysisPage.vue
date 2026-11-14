@@ -1,6 +1,6 @@
 <template>
   <div class="map-twin-workbench">
-    <CommandBar title="Cesium 地图孪生" description="程序生成地块边界、指标着色、地块点击和趋势联动。" />
+    <CommandBar title="地图孪生" description="在卫星底图上按指标给地块着色，查看设备、提醒与单块田的变化。" />
 
     <ErrorState v-if="error" :message="error" compact />
 
@@ -15,19 +15,6 @@
               <SelectGroup>
                 <SelectItem v-for="metric in metricOptions" :key="metric.value" :value="metric.value">
                   {{ metric.label }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <Select v-model="filters.observedAt" :disabled="loading">
-            <SelectTrigger class="map-toolbar__select map-toolbar__select--date">
-              <SelectValue placeholder="选择日期" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem v-for="date in dates" :key="date" :value="date">
-                  {{ date }}
                 </SelectItem>
               </SelectGroup>
             </SelectContent>
@@ -52,18 +39,9 @@
             placeholder="搜索地块编号"
             aria-label="搜索地块编号"
           >
-          <Button :disabled="loading" size="sm" @click="loadMap">
-            {{ loading ? '刷新中' : '刷新图层' }}
-          </Button>
-          <Button :disabled="loading || !filteredFeatureCollection.features.length" variant="outline" size="sm" @click="selectFirstPlot">定位首个</Button>
-          <Button variant="outline" size="sm" @click="clearSelection">清除</Button>
-          <div class="map-playback" role="group" aria-label="回放">
-            <button type="button" aria-label="前一天" :disabled="loading" @click="stepDate(-1)">‹</button>
-            <button type="button" :aria-label="playback.playing ? '暂停回放' : '播放回放'" class="map-playback__play" @click="togglePlayback">
-              {{ playback.playing ? '❚❚' : '▶' }}
-            </button>
-            <button type="button" aria-label="后一天" :disabled="loading" @click="stepDate(1)">›</button>
-          </div>
+          <Button variant="outline" size="sm" :disabled="!selectedPlotId" @click="clearSelection">取消选择</Button>
+          <!-- 图层随指标、区域、日期自动刷新；日期与回放统一在顶栏（U12）。 -->
+          <span class="map-toolbar__hint">{{ loading ? '正在更新图层…' : `${filters.observedAt ?? '--'} · ${filteredFeatureCollection.features.length} 块` }}</span>
         </div>
         <CesiumMapPanel
           title=""
@@ -176,7 +154,7 @@ import {
 } from '@/components/workbench';
 import { fetchDevices, fetchReminders } from '@/api/twin';
 import { findFeatureByPlotId } from '@/services/mapAnalysis';
-import { buildWaterLevelOption } from '@/services/overviewCharts';
+import { buildMetricLineOption, buildWaterLevelOption } from '@/services/overviewCharts';
 import { usePlaybackStore } from '@/stores/playback';
 import type {
   Device,
@@ -279,28 +257,11 @@ const plotTrendOption = computed<EChartsOption>(() => (activeSeries.value?.targe
   ? buildWaterLevelOption({ ...activeSeries.value, points: selectedSeriesPoints.value }, filters.observedAt)
   : plotTrendLineOption.value));
 
-const plotTrendLineOption = computed<EChartsOption>(() => ({
-  tooltip: { trigger: 'axis' },
-  grid: { top: 24, right: 18, bottom: 28, left: 42 },
-  xAxis: { type: 'category', data: selectedSeriesPoints.value.map((point) => point.observed_at), boundaryGap: false },
-  yAxis: { type: 'value', splitLine: { lineStyle: { color: '#edf2f0' } } },
-  series: [{
-    name: activeSeries.value?.metric_name ?? currentMetricName.value,
-    type: 'line',
-    smooth: true,
-    symbolSize: 7,
-    data: selectedSeriesPoints.value.map((point) => point.value),
-    lineStyle: { width: 2.5, color: '#15905D' },
-    itemStyle: { color: '#15905D' },
-    areaStyle: { color: 'rgba(21, 144, 93, 0.10)' },
-    markLine: filters.observedAt ? {
-      symbol: 'none',
-      label: { formatter: '当前日期', color: '#22513a' },
-      lineStyle: { color: '#C58B04', type: 'dashed', width: 2 },
-      data: [{ xAxis: filters.observedAt }],
-    } : undefined,
-  }],
-}));
+/** 非水位指标：与地块画像共用 buildMetricLineOption（改进思路 D）。 */
+const plotTrendLineOption = computed<EChartsOption>(() => buildMetricLineOption(
+  activeSeries.value ? { ...activeSeries.value, points: selectedSeriesPoints.value } : undefined,
+  { currentDate: filters.observedAt, normalRange: currentMetric.value?.normal_range ?? null },
+));
 
 onMounted(() => {
   void initialize();
@@ -500,22 +461,6 @@ async function loadSelectedPlot() {
   }
 }
 
-function stepDate(days: number) {
-  playback.pause();
-  playback.step(days);
-}
-
-function togglePlayback() {
-  playback.toggle();
-}
-
-function selectFirstPlot() {
-  const first = filteredFeatureCollection.value.features[0]?.properties;
-  if (first?.plot_id) {
-    void handlePlotClick(first);
-  }
-}
-
 function clearSelection() {
   selectedPlotId.value = '';
   selectedProperties.value = undefined;
@@ -587,32 +532,11 @@ async function syncPlotQuery(plotId: string | undefined) {
   border-radius: 0;
 }
 
-.map-playback {
-  display: inline-flex;
-  overflow: hidden;
+.map-toolbar__hint {
   margin-left: auto;
-  border: 1px solid var(--rf-border);
-  border-radius: var(--rf-radius);
-}
-
-.map-playback button {
-  min-width: 32px;
-  height: 32px;
-  border: 0;
-  background: var(--rf-surface);
-  color: var(--rf-text);
-  cursor: pointer;
-  font-size: 14px;
-}
-
-.map-playback button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.map-playback .map-playback__play {
-  background: var(--rf-primary);
-  color: #fff;
+  color: var(--rf-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .map-command-overlay {

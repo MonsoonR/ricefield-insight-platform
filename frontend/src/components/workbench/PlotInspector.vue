@@ -172,8 +172,8 @@ const facts = computed(() => [
   display: grid;
   gap: 2px;
   padding: 10px 12px;
-  border: 1px solid var(--rf-water-line);
-  border-radius: var(--rf-radius);
+  border-left: 3px solid var(--rf-water);
+  border-radius: 0 var(--rf-radius) var(--rf-radius) 0;
   background: var(--rf-water-soft);
 }
 
@@ -184,7 +184,7 @@ const facts = computed(() => [
 
 .inspector__water strong {
   color: var(--rf-water);
-  font-size: 26px;
+  font-size: 28px;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }

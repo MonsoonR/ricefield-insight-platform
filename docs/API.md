@@ -64,6 +64,7 @@
 
 - `fill_color` 按指标 `color_scale` 连续插值；色阶范围取整季数据（田面水位固定 −20 至 15 cm，0 cm 为中性色），保证回放时颜色可比。无值为 `#CFD6D1`。质量标记由前端用描边表达。
 - feature 属性另含 `value_min`、`value_max`、`stage_code`、`stage_name`、`open_reminder_count`、`max_reminder_level`（按 `observed_at` 当日；未传时按默认日期）。提醒统计只计地块级提醒；冷害等场景级环境提醒覆盖全场，不逐块高亮，在概览与提醒接口中查看。
+- 仅 `metric_code = water_level` 时，feature 属性另含当日目标区间 `target_min`、`target_max`、`target_name`（与 `/plots/{id}/series` 的 `target_band` 同源，含低温深水护胎等动态调整；2026-11-14 新增，驾驶舱地块列表据此显示"在目标内 / 偏低 / 偏高"）。其他指标不返回这三个字段。
 - `legend`：`type = continuous`、`min`、`max`、`color_stops: [[数值, 颜色], ...]`、`no_data_color`。
 
 ### 地块摘要 `/plots/{id}/summary?date`

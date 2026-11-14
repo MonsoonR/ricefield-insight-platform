@@ -211,6 +211,10 @@ class MvpDataStore:
                     open_reminder_count=count,
                     max_reminder_level=level,
                 )
+                # 田面水位附带当日目标区间（含低温深水护胎等动态调整），供地块列表判断偏低 / 偏高。
+                if metric and metric.metric_code == "water_level":
+                    band = twin_queries.target_band_points(plot.plot_code, [stats_day])[0]
+                    properties.update(target_min=band.min, target_max=band.max, target_name=band.target_name)
             features.append(feature)
         layer = GeoJsonLayer(
             layer_id="plots",

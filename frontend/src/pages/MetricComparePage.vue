@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { fetchCurrentScenario, fetchDates, fetchMetricCompare, fetchMetrics, getApiErrorMessage } from '@/api';
 import { fetchTrendCompare } from '@/api/twin';
 import { ChartCard, EChartView, ErrorState, PageContainer, SelectControl, StatusTag } from '@/components/base';
-import { buildRankingOption, buildTrendCompareOption, regionStats, withDeviation } from '@/services/compareView';
+import {
+  buildRankingOption,
+  buildTrendCompareOption,
+  mostOffTarget,
+  regionStats,
+  targetDeviations,
+  withDeviation,
+  type RankingMode,
+} from '@/services/compareView';
 import { buildMapTwinLocation } from '@/services/pageLinkage';
 import { windowAround } from '@/services/playback';
 import { usePlaybackStore } from '@/stores/playback';
@@ -19,7 +26,11 @@ const metrics = ref<Metric[]>([]);
 const metricCode = ref('water_level');
 const region = ref<RegionCode>('all');
 const range = ref('30');
-const rankingMode = ref<'value' | 'deviation'>('value');
+/** 有目标区间的指标（田面水位）默认按"偏离目标"排行，其余指标默认按数值。 */
+const rankingMode = ref<RankingMode>('target');
+const tableOpen = ref(false);
+/** 用户点过某块田后不再自动改高亮。 */
+let userHighlighted = false;
 const granularity = ref<'day' | 'hour'>('day');
 const compare = ref<MetricCompareResponse>();
 const trend = ref<TrendCompareResponse>();
@@ -50,7 +61,18 @@ const unit = computed(() => currentMetric.value?.unit ?? '');
 const rows = computed(() => withDeviation(compare.value?.items ?? []));
 const stats = computed(() => regionStats(compare.value?.items ?? []));
 const trendOption = computed(() => buildTrendCompareOption(trend.value, highlightPlotId.value, compare.value?.observed_at));
-const rankingOption = computed(() => buildRankingOption(rows.value, rankingMode.value, compare.value?.scale_hint, unit.value));
+const targets = computed(() => targetDeviations(rows.value, trend.value, compare.value?.observed_at));
+const hasTargets = computed(() => targets.value.size > 0);
+const effectiveRanking = computed<RankingMode>(() =>
+  rankingMode.value === 'target' && !hasTargets.value ? 'value' : rankingMode.value);
+const rankingOption = computed(() =>
+  buildRankingOption(rows.value, effectiveRanking.value, compare.value?.scale_hint, unit.value, targets.value));
+const rankingDescription = computed(() => ({
+  target: '偏离当日目标区间多少：土黄为偏低、蓝为偏高、绿为在目标内',
+  value: '纵轴按数据范围缩放，便于看出差异',
+  deviation: '各地块与当日均值的差',
+}[effectiveRanking.value]));
+const offTargetCount = computed(() => [...targets.value.values()].filter((item) => item.deviation !== 0).length);
 const lowFrequency = computed(() => ['5d', 'season'].includes(currentMetric.value?.frequency ?? ''));
 const hourlyAvailable = computed(() => currentMetric.value?.frequency === '1h');
 const effectiveGranularity = computed(() => (hourlyAvailable.value ? granularity.value : 'day'));
@@ -98,6 +120,8 @@ async function load() {
     if (seq !== requestSeq) return;
     compare.value = compareData;
     trend.value = trendData;
+    // 默认高亮偏离目标最大的地块，8 条线里先看到"最该关注"的那块田（U18）。
+    if (!userHighlighted) highlightPlotId.value = mostOffTarget(targets.value);
   } catch (currentError) {
     if (seq === requestSeq) error.value = getApiErrorMessage(currentError, '指标对比数据加载失败。');
   } finally {
@@ -110,20 +134,27 @@ function formatNumber(value: number | null | undefined, digits = 2) {
 }
 
 function toggleHighlight(plotId: string) {
+  userHighlighted = true;
   highlightPlotId.value = highlightPlotId.value === plotId ? undefined : plotId;
+}
+
+/** 点击排行柱高亮对应地块的曲线。 */
+function onRankingClick(params: unknown) {
+  const code = (params as { name?: string }).name;
+  const row = rows.value.find((item) => item.plot_code === code);
+  if (row) toggleHighlight(row.plot_id);
+}
+
+function targetText(plotId: string) {
+  const target = targets.value.get(plotId);
+  if (!target) return '--';
+  if (target.deviation === 0) return '在目标内';
+  return target.deviation < 0 ? `偏低 ${Math.abs(target.deviation)}` : `偏高 ${target.deviation}`;
 }
 </script>
 
 <template>
   <PageContainer>
-    <template #actions>
-      <div class="compare-date" role="group" aria-label="对比日期">
-        <button type="button" aria-label="前一天" @click="playback.step(-1)"><ChevronLeft :size="16" /></button>
-        <strong>{{ playback.currentDate || '--' }}</strong>
-        <button type="button" aria-label="后一天" @click="playback.step(1)"><ChevronRight :size="16" /></button>
-      </div>
-    </template>
-
     <section class="compare-filters panel">
       <label><span>指标</span><SelectControl v-model="metricCode" :options="metricOptions" :allow-empty="false" /></label>
       <label><span>区域</span><SelectControl v-model="region" :options="regionOptions" :allow-empty="false" /></label>
@@ -142,7 +173,7 @@ function toggleHighlight(plotId: string) {
         </div>
       </div>
       <p class="compare-filters__hint">
-        日期与驾驶舱回放共用；排行与区域对比用当日聚合值。<template v-if="lowFrequency">该指标为低频调查 / 化验，只在观测日有值。</template>
+        日期在顶栏切换（全站共用）；排行与区域对比用当日聚合值。<template v-if="lowFrequency">该指标为低频调查 / 化验，只在观测日有值。</template>
         <template v-else-if="effectiveGranularity === 'hour'">趋势为原始小时读数，阴影为当前日期。</template>
         <template v-else>小时指标取日均，降水取日合计。</template>
       </p>
@@ -154,7 +185,7 @@ function toggleHighlight(plotId: string) {
       <ChartCard
         class="compare-grid__trend"
         :title="`多地块趋势 · ${currentMetric?.metric_name ?? ''}`"
-        :description="effectiveGranularity === 'hour' ? '点击下方明细中的地块可高亮其曲线；阴影为当前日期。' : '点击下方明细中的地块可高亮其曲线；竖线为当前日期。'"
+        :description="`${highlightPlotId ? `已高亮 ${rows.find((row) => row.plot_id === highlightPlotId)?.plot_code ?? ''}（${userHighlighted ? '手动选择' : '偏离目标最大'}），` : ''}点击排行柱或明细行可切换高亮；${effectiveGranularity === 'hour' ? '阴影' : '竖线'}为当前日期。`"
         :loading="loading && !trend"
         :empty="!trend?.items.length"
         empty-text="暂无趋势数据"
@@ -180,18 +211,19 @@ function toggleHighlight(plotId: string) {
 
       <ChartCard
         class="compare-grid__rank"
-        title="当日排行"
-        :description="rankingMode === 'value' ? '纵轴按数据范围缩放，便于看出差异' : '各地块与当日均值的差'"
+        :title="hasTargets ? `当日排行 · ${offTargetCount} 块偏离目标` : '当日排行'"
+        :description="rankingDescription"
         :loading="loading && !compare"
         :empty="!rows.length"
       >
         <template #extra>
           <div class="compare-toggle" role="group" aria-label="排行方式">
-            <button type="button" :class="{ 'is-active': rankingMode === 'value' }" @click="rankingMode = 'value'">数值</button>
-            <button type="button" :class="{ 'is-active': rankingMode === 'deviation' }" @click="rankingMode = 'deviation'">与均值差</button>
+            <button v-if="hasTargets" type="button" :class="{ 'is-active': effectiveRanking === 'target' }" @click="rankingMode = 'target'">偏离目标</button>
+            <button type="button" :class="{ 'is-active': effectiveRanking === 'value' }" @click="rankingMode = 'value'">数值</button>
+            <button type="button" :class="{ 'is-active': effectiveRanking === 'deviation' }" @click="rankingMode = 'deviation'">与均值差</button>
           </div>
         </template>
-        <EChartView :option="rankingOption" :height="240" />
+        <EChartView :option="rankingOption" :height="240" @click="onRankingClick" />
       </ChartCard>
 
       <section class="compare-metric panel">
@@ -206,12 +238,16 @@ function toggleHighlight(plotId: string) {
       </section>
     </div>
 
+    <!-- 明细与排行图是同一份数据，默认收起（U09）；展开后可跳转画像 / 地图。 -->
     <section class="compare-table panel">
-      <h3 class="section-title">明细</h3>
-      <div class="compare-table__scroll">
+      <button type="button" class="compare-table__toggle" :aria-expanded="tableOpen" @click="tableOpen = !tableOpen">
+        <h3 class="section-title">明细（{{ rows.length }} 块）</h3>
+        <span>{{ tableOpen ? '收起' : '展开查看数值、与均值差、读数质量，并跳转画像或地图' }}</span>
+      </button>
+      <div v-if="tableOpen" class="compare-table__scroll">
         <table>
           <thead>
-            <tr><th>排名</th><th>地块</th><th>区域</th><th>当日值</th><th>与均值差</th><th>读数质量</th><th>操作</th></tr>
+            <tr><th>排名</th><th>地块</th><th>区域</th><th>当日值</th><th v-if="hasTargets">偏离目标</th><th>与均值差</th><th>读数质量</th><th>操作</th></tr>
           </thead>
           <tbody>
             <tr
@@ -224,6 +260,7 @@ function toggleHighlight(plotId: string) {
               <td><strong>{{ row.plot_code }}</strong></td>
               <td>{{ row.region }}</td>
               <td class="num">{{ formatNumber(row.numeric) }} {{ row.numeric !== null ? unit : '' }}</td>
+              <td v-if="hasTargets" class="num">{{ targetText(row.plot_id) }}</td>
               <td class="num" :class="{ 'is-low': (row.diff ?? 0) < 0 }">{{ row.diff === null ? '--' : (row.diff > 0 ? `+${row.diff}` : row.diff) }}</td>
               <td><StatusTag :status="row.quality_flag" quiet /></td>
               <td class="compare-table__actions">
@@ -410,6 +447,23 @@ function toggleHighlight(plotId: string) {
 .compare-table__scroll {
   margin-top: 10px;
   overflow-x: auto;
+}
+
+.compare-table__toggle {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.compare-table__toggle span {
+  color: var(--rf-primary);
+  font-size: 12px;
 }
 
 .compare-table table {

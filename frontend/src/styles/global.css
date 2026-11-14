@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --background: 220 27% 98%;
+  --background: 60 9% 96%;
   --foreground: 222 47% 11%;
   --card: 0 0% 100%;
   --card-foreground: 222 47% 11%;
@@ -19,8 +19,8 @@
   --accent-foreground: 153 86% 20%;
   --destructive: 4 74% 49%;
   --destructive-foreground: 0 0% 100%;
-  --border: 217 16% 84%;
-  --input: 217 16% 84%;
+  --border: 50 9% 86%;
+  --input: 50 9% 84%;
   --ring: 154 53% 30%;
   --chart-1: 152 87% 24%;
   --chart-2: 176 85% 31%;
@@ -30,12 +30,12 @@
   --radius: 0.625rem;
   --rf-primary: #247452;
   --rf-primary-hover: #1d6345;
-  --rf-primary-dark: #203c32;
+  --rf-primary-dark: #1f2d26;
   --rf-primary-darker: #173e2a;
   --rf-primary-soft: #edf4ef;
   --rf-primary-line: #bfe6ce;
   --rf-teal: #1f9d8b;
-  --rf-surface-soft: #f8faf8;
+  --rf-surface-soft: #f8f8f5;
   --rf-accent-cyan: #1f9d8b;
   --rf-teal-soft: #e0f4f0;
   --rf-rice-gold: #c99a2e;
@@ -62,8 +62,8 @@
   --rf-status-critical-bg: #fee2e2;
   --rf-status-critical-line: #fecaca;
   --rf-status-empty: #6b7280;
-  --rf-status-empty-bg: #f1f5f3;
-  --rf-status-empty-line: #e8eef0;
+  --rf-status-empty-bg: #f2f2ef;
+  --rf-status-empty-line: #e6e5df;
   --rf-status-info: #2b7fb8;
   --rf-status-info-bg: #eaf3f9;
   --rf-status-info-line: #bcd9ec;
@@ -73,22 +73,22 @@
   --rf-purple-soft: #f3efff;
   --rf-cyan: #06a8c2;
   --rf-cyan-soft: #e8f9fc;
-  --rf-text: #263c32;
-  --rf-text-muted: #566760;
-  --rf-text-soft: #6b7b72;
-  --rf-bg: #f5f7f5;
-  --rf-bg-subtle: #f8faf8;
-  --rf-bg-soft: #f6f9f7;
+  --rf-text: #252b27;
+  --rf-text-muted: #5b625d;
+  --rf-text-soft: #737974;
+  --rf-bg: #f4f4f1;
+  --rf-bg-subtle: #f7f7f4;
+  --rf-bg-soft: #f5f5f2;
   --rf-surface: #ffffff;
-  --rf-surface-muted: #fbfcfd;
+  --rf-surface-muted: #fbfbf9;
   --rf-surface-raised: #ffffff;
-  --rf-border: #dce5df;
-  --rf-border-soft: #e4eae5;
-  --rf-border-overlay: #dce5df;
-  --rf-shadow-xs: 0 1px 2px rgba(20, 48, 36, 0.04);
-  --rf-shadow-soft: 0 1px 2px rgba(20, 48, 36, 0.04), 0 2px 8px rgba(20, 48, 36, 0.06);
-  --rf-shadow: 0 1px 2px rgba(20, 48, 36, 0.04), 0 2px 8px rgba(20, 48, 36, 0.06);
-  --rf-shadow-overlay: 0 8px 24px rgba(20, 48, 36, 0.12);
+  --rf-border: #dedcd5;
+  --rf-border-soft: #e8e7e1;
+  --rf-border-overlay: #e3e1db;
+  --rf-shadow-xs: 0 1px 2px rgba(32, 30, 24, 0.04);
+  --rf-shadow-soft: 0 1px 2px rgba(32, 30, 24, 0.04);
+  --rf-shadow: 0 1px 2px rgba(32, 30, 24, 0.04), 0 2px 8px rgba(32, 30, 24, 0.05);
+  --rf-shadow-overlay: 0 8px 24px rgba(32, 30, 24, 0.12);
   --rf-radius: 8px;
   --rf-radius-lg: 12px;
   --rf-radius-xl: 12px;
@@ -172,11 +172,12 @@ body {
   box-shadow: var(--rf-shadow-soft);
 }
 
+/* 字号四档（DESIGN_SYSTEM 改进思路 C）：数值 28 / 标题 15–16 / 正文 13–14 / 辅助 12。 */
 .section-title {
   margin: 0;
   color: var(--rf-text);
-  font-size: 16px;
-  font-weight: 760;
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.35;
 }
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -12,6 +11,7 @@ import { STAGE_NAMES, buildEvidenceOption, categoryStats, formatDuration, sortRe
 import { usePlaybackStore } from '@/stores/playback';
 import type { MapLayersResponse, Reminder, ReminderDetailResponse } from '@/types/api';
 import { reminderCategoryLabel, reminderMeta, type ReminderCategoryCode } from '@/utils/status';
+import { shortBatchId, sourceLabel } from '@/utils/labels';
 
 const router = useRouter();
 const playback = usePlaybackStore();
@@ -59,7 +59,13 @@ const stats = computed(() => categoryStats(reminders.value));
 const selected = computed(() => filtered.value.find((item) => item.reminder_id === selectedId.value) ?? filtered.value[0]);
 const selectedPlotId = computed(() => selected.value?.plot_id ?? selected.value?.affected_plot_ids[0]);
 const evidenceOption = computed(() => buildEvidenceOption(detail.value));
-const scopeText = computed(() => (scope.value === 'day' ? `${playback.currentDate} 当日活跃` : '全季'));
+const scopeText = computed(() => (scope.value === 'day' ? `${playback.currentDate} 当日仍在触发的提醒` : '全季提醒'));
+/** 触发值的单位：优先取证据读数，其次从阈值文字里取（如"≥ 2 cm"）。 */
+const observedUnit = computed(() => {
+  const fromReadings = detail.value?.evidence_readings[0]?.unit;
+  if (fromReadings) return fromReadings;
+  return /-?\d+(?:\.\d+)?\s*(cm|°C|%|mm|小时|天)/.exec(selected.value?.threshold ?? '')?.[1] ?? '';
+});
 
 onMounted(initialize);
 
@@ -147,11 +153,6 @@ function formatTime(value?: string | null) {
         <button type="button" :class="{ 'is-active': scope === 'day' }" @click="scope = 'day'">当日活跃</button>
         <button type="button" :class="{ 'is-active': scope === 'season' }" @click="scope = 'season'">全季</button>
       </div>
-      <div class="alert-date" role="group" aria-label="日期">
-        <button type="button" aria-label="前一天" @click="playback.step(-1)"><ChevronLeft :size="16" /></button>
-        <strong>{{ playback.currentDate || '--' }}</strong>
-        <button type="button" aria-label="后一天" @click="playback.step(1)"><ChevronRight :size="16" /></button>
-      </div>
     </template>
 
     <ErrorState v-if="error" :message="error" compact />
@@ -168,7 +169,7 @@ function formatTime(value?: string | null) {
       >
         <span>{{ reminderCategoryLabel[item.category] }}</span>
         <strong>{{ item.total }}</strong>
-        <small>{{ item.worstLevel ? `最高 ${reminderMeta(item.worstLevel).label}` : '无' }} · {{ scopeText }}</small>
+        <small>{{ item.worstLevel ? `最高：${reminderMeta(item.worstLevel).label}` : '无提醒' }}</small>
       </button>
     </section>
 
@@ -176,7 +177,7 @@ function formatTime(value?: string | null) {
       <label><span>类别</span><SelectControl v-model="category" :options="categoryOptions" :allow-empty="false" /></label>
       <label><span>级别</span><SelectControl v-model="level" :options="levelOptions" :allow-empty="false" /></label>
       <label><span>地块</span><SelectControl v-model="plotFilter" :options="plotOptions" :allow-empty="false" /></label>
-      <p>共 {{ filtered.length }} 条。提醒由可解释规则生成，只提醒不控制，需结合田间实际确认。</p>
+      <p>{{ scopeText }}共 {{ filtered.length }} 条。提醒由可解释规则生成，只提醒不控制，需结合田间实际确认。</p>
     </section>
 
     <div class="alert-main">
@@ -216,7 +217,7 @@ function formatTime(value?: string | null) {
           <dl>
             <div><dt>规则</dt><dd>{{ selected.rule_code }} · {{ detail?.rule.name ?? '--' }}</dd></div>
             <div><dt>阈值</dt><dd>{{ selected.threshold }}</dd></div>
-            <div><dt>触发值</dt><dd>{{ selected.observed_value ?? '--' }}</dd></div>
+            <div><dt>触发值</dt><dd>{{ selected.observed_value ?? '--' }}{{ selected.observed_value != null && observedUnit ? ` ${observedUnit}` : '' }}</dd></div>
             <div><dt>地块</dt><dd>{{ plotCodes(selected) }}</dd></div>
             <div><dt>生育期</dt><dd>{{ selected.stage_code ? (STAGE_NAMES[selected.stage_code] ?? selected.stage_code) : '--' }}</dd></div>
             <div><dt>时间</dt><dd>{{ formatTime(selected.triggered_at) }} 起 · {{ formatDuration(selected) }}</dd></div>
@@ -227,7 +228,8 @@ function formatTime(value?: string | null) {
           <p v-else class="alert-detail__note">该提醒的依据为日均值或质量问题记录，见下方追溯信息。</p>
           <p class="alert-detail__note">
             依据：{{ detail?.rule.reference ?? '--' }}<br>
-            追溯：{{ selected.evidence.data_source_id ?? '--' }}{{ selected.evidence.batch_id ? ` / ${selected.evidence.batch_id}` : '' }}
+            数据来源：{{ sourceLabel(selected.evidence.data_source_id) }}
+            <span v-if="selected.evidence.batch_id" :title="selected.evidence.batch_id">· 批次 {{ shortBatchId(selected.evidence.batch_id) }}</span>
           </p>
           <div v-if="selected.plot_id" class="alert-detail__actions">
             <button type="button" @click="router.push(`/plot-detail/${encodeURIComponent(selected.plot_id)}`)">查看画像</button>
@@ -238,8 +240,9 @@ function formatTime(value?: string | null) {
       </section>
     </div>
 
-    <section class="alert-table panel">
-      <h3 class="section-title">明细 · {{ scopeText }}</h3>
+    <!-- 当日模式下明细与左侧列表是同一批提醒，只在"全季"模式显示（U09）。 -->
+    <section v-if="scope === 'season'" class="alert-table panel">
+      <h3 class="section-title">全季明细（{{ filtered.length }} 条）</h3>
       <div class="alert-table__scroll">
         <table>
           <thead>
@@ -504,6 +507,13 @@ function formatTime(value?: string | null) {
   padding: 8px 10px;
   border-bottom: 1px solid var(--rf-border-soft);
   text-align: left;
+}
+
+.alert-table th,
+.alert-table td.num,
+.alert-table td:nth-child(2),
+.alert-table td:nth-child(3) {
+  white-space: nowrap;
 }
 
 .alert-table th {

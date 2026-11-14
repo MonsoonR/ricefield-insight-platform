@@ -83,7 +83,7 @@ export function buildMetricCompareSeriesFilters(plotIds: string[], metricCode: s
 export function getTwinNavigationItems(): TwinNavigationItem[] {
   return [
     { label: '场景驾驶舱', path: '/overview' },
-    { label: 'Cesium 地图孪生', path: '/map-twin' },
+    { label: '地图孪生', path: '/map-twin' },
     { label: '地块画像', path: '/plot-detail' },
     { label: '指标对比', path: '/metric-compare' },
     { label: '预警提醒', path: '/warnings' },

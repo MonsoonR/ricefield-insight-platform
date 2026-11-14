@@ -11,7 +11,7 @@ const subtitle = computed(() => props.description || String(route.meta.subtitle 
     <header v-if="heading || $slots.actions" class="page-container__header flex flex-wrap items-center justify-between gap-4 pb-1">
       <div class="min-w-0">
         <p v-if="breadcrumb" class="mb-2 text-xs text-[var(--rf-text-soft)]">{{ breadcrumb }}</p>
-        <h1 class="text-2xl font-semibold leading-tight tracking-tight text-[var(--rf-primary-dark)]">{{ heading }}</h1>
+        <h1 class="text-[22px] font-bold leading-tight tracking-tight text-[var(--rf-primary-dark)]">{{ heading }}</h1>
         <p v-if="subtitle" class="mt-2 max-w-3xl text-[13px] leading-relaxed text-[var(--rf-text-muted)]">{{ subtitle }}</p>
       </div>
       <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2"><slot name="actions" /></div>

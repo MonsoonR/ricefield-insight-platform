@@ -6,6 +6,7 @@ import { fetchDevices, fetchReminderRules } from '@/api/twin';
 import { ErrorState, PageContainer } from '@/components/base';
 import { usePlaybackStore } from '@/stores/playback';
 import type { Device, Metric, ReminderRule, TwinScenario } from '@/types/api';
+import { sourceLabel } from '@/utils/labels';
 import { reminderCategoryLabel, reminderMeta } from '@/utils/status';
 
 const playback = usePlaybackStore();
@@ -64,6 +65,19 @@ const sortedMetrics = computed(() => {
 const onlineCount = computed(() => devices.value.filter((device) => device.status === 'online').length);
 const metricNames = computed(() => new Map(metrics.value.map((metric) => [metric.metric_code, metric.metric_name])));
 const metricList = (codes: string[]) => codes.map((code) => metricNames.value.get(code) ?? code).join('、');
+const deviceGroups = computed(() =>
+  (['weather_station', 'field_node'] as const)
+    .map((type) => {
+      const items = devices.value.filter((device) => device.device_type === type);
+      return {
+        type,
+        label: type === 'weather_station' ? '气象站' : '田间节点',
+        items,
+        metrics: metricList(items[0]?.metric_codes ?? []),
+      };
+    })
+    .filter((group) => group.items.length),
+);
 
 onMounted(async () => {
   try {
@@ -104,15 +118,19 @@ onMounted(async () => {
     </section>
 
     <section class="docs-section panel">
-      <h3 class="section-title">五层架构</h3>
-      <div class="docs-layers">
-        <div class="docs-layers__head"><span>层级</span><span>阶段 A（当前）</span><span>阶段 B（接入真实传感器）</span></div>
-        <div v-for="(layer, index) in layers" :key="layer.name" class="docs-layer" :style="{ '--step': index }">
-          <strong>{{ layer.name }}</strong>
-          <span>{{ layer.now }}</span>
-          <span class="docs-layer__next">{{ layer.next }}</span>
-        </div>
-      </div>
+      <header class="docs-arch__head">
+        <h3 class="section-title">五层架构</h3>
+        <span>数据自下而上流动；左为当前（阶段 A），右为接入真实传感器后（阶段 B）的变化</span>
+      </header>
+      <!-- 分层示意图：自上而下为应用层 → 感知层，层间箭头表示数据流向（自下而上）。 -->
+      <ol class="docs-arch">
+        <li v-for="(layer, index) in [...layers].reverse()" :key="layer.name" class="docs-arch__layer" :style="{ '--step': layers.length - 1 - index }">
+          <strong class="docs-arch__name">{{ layer.name }}</strong>
+          <span class="docs-arch__now">{{ layer.now }}</span>
+          <span class="docs-arch__next"><em>阶段 B</em>{{ layer.next }}</span>
+          <span v-if="index < layers.length - 1" class="docs-arch__arrow" aria-hidden="true">▲</span>
+        </li>
+      </ol>
     </section>
 
     <div class="docs-grid">
@@ -176,7 +194,7 @@ onMounted(async () => {
                 <td>{{ PRIORITY_LABEL[metric.priority ?? ''] ?? '--' }}</td>
                 <td>{{ metric.unit }}</td>
                 <td>{{ metric.frequency }}</td>
-                <td class="docs-table__muted">{{ metric.source_type }}</td>
+                <td class="docs-table__muted nowrap">{{ sourceLabel(metric.source_type) }}</td>
               </tr>
             </tbody>
           </table>
@@ -185,21 +203,21 @@ onMounted(async () => {
 
       <section class="docs-section panel">
         <h3 class="section-title">设备清单（{{ onlineCount }}/{{ devices.length }} 在线{{ playback.currentDate ? ` · ${playback.currentDate}` : '' }}）</h3>
-        <div class="docs-table">
-          <table>
-            <thead><tr><th>设备</th><th>类型</th><th>测量项</th><th>状态</th><th>电量</th></tr></thead>
-            <tbody>
-              <tr v-for="device in devices" :key="device.device_id">
-                <td><strong>{{ device.device_code }}</strong></td>
-                <td class="nowrap">{{ device.device_type === 'weather_station' ? '气象站' : '田间节点' }}</td>
-                <td class="docs-table__muted">{{ metricList(device.metric_codes) }}</td>
-                <td class="nowrap" :class="device.status === 'online' ? 'is-online' : 'is-offline'">{{ device.status === 'online' ? '在线' : '离线' }}</td>
-                <td class="nowrap">{{ device.battery_pct != null ? `${device.battery_pct}%` : '--' }}</td>
-              </tr>
-            </tbody>
-          </table>
+        <!-- 按设备类型分组：测量项每类只写一次，各设备只列状态与电量（U20）。 -->
+        <div v-for="group in deviceGroups" :key="group.type" class="docs-devices">
+          <p class="docs-devices__head">
+            <strong>{{ group.label }} × {{ group.items.length }}</strong>
+            <span>测量：{{ group.metrics }}</span>
+          </p>
+          <ul>
+            <li v-for="device in group.items" :key="device.device_id" :class="{ 'is-offline': device.status !== 'online' }">
+              <i aria-hidden="true" />
+              <strong>{{ device.device_code }}</strong>
+              <span>{{ device.status === 'online' ? '在线' : '离线' }}{{ device.battery_pct != null ? ` · ${device.battery_pct}%` : ' · 市电' }}</span>
+            </li>
+          </ul>
         </div>
-        <h4>文档索引</h4>
+        <h4>文档索引 <small>（项目仓库 docs/ 目录，答辩时可按需打开）</small></h4>
         <ul class="docs-index">
           <li v-for="[path, desc] in docs" :key="path"><code>{{ path }}</code><span>{{ desc }}</span></li>
         </ul>
@@ -277,38 +295,144 @@ onMounted(async () => {
   gap: 16px;
 }
 
-.docs-layers {
-  display: grid;
-  gap: 6px;
+.docs-arch__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
 }
 
-.docs-layers__head,
-.docs-layer {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
-}
-
-.docs-layers__head {
-  padding: 0 12px;
+.docs-arch__head span {
   color: var(--rf-text-muted);
   font-size: 12px;
 }
 
-.docs-layer {
-  padding: 10px 12px;
-  border-radius: var(--rf-radius);
-  background: color-mix(in srgb, var(--rf-primary) calc(6% + var(--step) * 3%), white);
+/* 分层示意图：每层一条色带（自下而上颜色由浅绿到深绿），层间用箭头表示数据向上流动。 */
+.docs-arch {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-arch__layer {
+  position: relative;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: stretch;
+  overflow: visible;
+  border: 1px solid var(--rf-border-soft);
+  border-radius: var(--rf-radius-lg);
+  background: var(--rf-surface);
   font-size: 13px;
 }
 
-.docs-layer strong {
-  color: var(--rf-primary-dark);
+.docs-arch__name {
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--rf-radius-lg) - 1px) 0 0 calc(var(--rf-radius-lg) - 1px);
+  background: color-mix(in srgb, var(--rf-primary) calc(18% + var(--step) * 16%), white);
+  color: color-mix(in srgb, var(--rf-primary-dark) calc(70% + var(--step) * 6%), white);
+  font-size: 14px;
 }
 
-.docs-layer__next {
+.docs-arch__layer:nth-child(-n + 2) .docs-arch__name {
+  color: #fff;
+}
+
+.docs-arch__now {
+  padding: 10px 14px;
+  line-height: 1.6;
+}
+
+.docs-arch__next {
+  padding: 10px 14px;
+  border-left: 1px dashed var(--rf-border);
   color: var(--rf-text-muted);
+  line-height: 1.6;
+}
+
+.docs-arch__next em {
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: var(--rf-radius-tag);
+  background: var(--rf-bg-subtle);
+  color: var(--rf-text-muted);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.docs-arch__arrow {
+  position: absolute;
+  bottom: -15px;
+  left: 40px;
+  color: var(--rf-primary);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.docs-devices {
+  display: grid;
+  gap: 6px;
+}
+
+.docs-devices__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.docs-devices__head span {
+  color: var(--rf-text-muted);
+  font-size: 12px;
+}
+
+.docs-devices ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-devices li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--rf-border-soft);
+  border-radius: var(--rf-radius);
+  font-size: 12px;
+}
+
+.docs-devices li i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rf-status-normal);
+}
+
+.docs-devices li.is-offline i {
+  background: var(--rf-status-empty);
+}
+
+.docs-devices li span {
+  color: var(--rf-text-muted);
+}
+
+.docs-section h4 small {
+  color: var(--rf-text-soft);
+  font-weight: 400;
+}
+
+/* 规则表：名称与类别不折行。 */
+.docs-table td:nth-child(2),
+.docs-table td:nth-child(3) {
+  white-space: nowrap;
 }
 
 .docs-twins {
@@ -468,9 +592,18 @@ onMounted(async () => {
     grid-template-columns: 1fr;
   }
 
-  .docs-layers__head,
-  .docs-layer {
-    grid-template-columns: 1fr;
+  .docs-arch__layer {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .docs-arch__next {
+    grid-column: 2;
+    border-top: 1px dashed var(--rf-border);
+    border-left: 0;
+  }
+
+  .docs-arch__name {
+    grid-row: span 2;
   }
 
   .docs-index li {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, ArrowUpRight, Cpu, Map as MapIcon, Sprout } from 'lucide-vue-next';
+import { ArrowUpRight, Map as MapIcon } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -15,6 +15,7 @@ import { buildMapTwinLocation } from '@/services/pageLinkage';
 import { windowAround } from '@/services/playback';
 import { buildExportFileName } from '@/services/reportExport';
 import { usePlaybackStore } from '@/stores/playback';
+import { onPrintModeChange } from '@/utils/printReport';
 import type {
   Device,
   GrowthStageRecord,
@@ -66,19 +67,6 @@ const selectedFeature = computed(() => features.value.find((item) => item.plot_i
 const selectedReminders = computed(() =>
   dayReminders.value.filter((item) => playback.selectedPlotId && item.affected_plot_ids.includes(playback.selectedPlotId)),
 );
-const statusChips = computed(() => {
-  const data = overview.value;
-  return [
-    { icon: Sprout, label: data?.baseline_stage?.stage_name ?? '--', note: '对照田生育期' },
-    { icon: Cpu, label: data?.device_summary ? `${data.device_summary.online}/${data.device_summary.total}` : '--', note: '设备在线' },
-    {
-      icon: AlertTriangle,
-      label: `${data?.reminder_summary?.open ?? 0}`,
-      note: '当日提醒',
-      tone: (data?.reminder_summary?.by_level?.warning || data?.reminder_summary?.by_level?.critical) ? 'alert' : '',
-    },
-  ];
-});
 /** 已加载完成的日期。播放时请求有延迟，界面统一按这个日期展示，避免地图、列表、详情口径不一致。 */
 const viewDate = computed(() => layer.value?.observed_at ?? playback.currentDate);
 const chartWindow = computed(() =>
@@ -92,10 +80,18 @@ const waterChartSeries = computed<MetricSeries | undefined>(() => {
   const points = waterSeries.value.points.filter((point) => point.observed_at >= startDate && point.observed_at <= endDate);
   return { ...waterSeries.value, points };
 });
-const waterOption = computed(() => buildWaterLevelOption(waterChartSeries.value, viewDate.value));
-const weatherOption = computed(() => buildWeatherOption(weatherSeries.value, viewDate.value));
+// 底部两图高度只有 132 px，不画图例，改由标题说明颜色（改进思路 D）；打印时加高并恢复图例。
+const printing = ref(false);
+/** 列表与地图双向悬停联动（改进思路 G）。 */
+const hoverPlotId = ref('');
+const waterOption = computed(() => buildWaterLevelOption(waterChartSeries.value, viewDate.value, false, printing.value));
+const weatherOption = computed(() => buildWeatherOption(weatherSeries.value, viewDate.value, printing.value));
 const reportFileName = computed(() => buildExportFileName(['驾驶舱报告', viewDate.value]));
 const selectedCode = computed(() => selectedFeature.value?.plot_code ?? '');
+
+const unregisterPrintMode = onPrintModeChange((active) => {
+  printing.value = active;
+});
 
 onMounted(async () => {
   resizeObserver = new ResizeObserver(([entry]) => {
@@ -112,6 +108,7 @@ watch(mapWrapRef, (element, previous) => {
 
 onBeforeUnmount(() => {
   playback.pause();
+  unregisterPrintMode();
   resizeObserver?.disconnect();
   daySeq += 1;
   plotSeq += 1;
@@ -243,29 +240,16 @@ function openReminders() {
       :plot-label="selectedCode ? `详情为 ${selectedCode}` : null"
     />
     <header class="cockpit__head">
+      <!-- 日期、生育期、设备、提醒已在顶栏全局状态条，这里只留标题与操作（E）。 -->
       <div class="cockpit__title">
         <h1>场景驾驶舱</h1>
-        <span class="cockpit__mock">模拟数据</span>
-        <span class="cockpit__crop">{{ overview?.season?.crop ?? '' }}</span>
+        <span class="cockpit__crop">{{ overview?.season?.crop ?? '' }} · {{ features.length }} 块试验田</span>
       </div>
       <div class="cockpit__chips">
-        <span class="cockpit__chip cockpit__chip--date">
-          <strong>{{ playback.currentDate || '--' }}</strong>
-          <small>回放日期</small>
+        <!-- 打印时没有顶栏，状态信息改由这里的打印专用摘要给出。 -->
+        <span class="print-only-inline cockpit__print-status">
+          {{ playback.currentDate }} · 对照田 {{ overview?.baseline_stage?.stage_name ?? '--' }} · 设备 {{ overview?.device_summary ? `${overview.device_summary.online}/${overview.device_summary.total}` : '--' }} · 当日提醒 {{ overview?.reminder_summary?.open ?? 0 }} 条
         </span>
-        <component
-          :is="chip.note === '当日提醒' ? 'button' : 'span'"
-          v-for="chip in statusChips"
-          :key="chip.note"
-          class="cockpit__chip"
-          :class="{ 'cockpit__chip--alert': chip.tone === 'alert', 'cockpit__chip--button': chip.note === '当日提醒' }"
-          :type="chip.note === '当日提醒' ? 'button' : undefined"
-          @click="chip.note === '当日提醒' ? openReminders() : undefined"
-        >
-          <component :is="chip.icon" :size="15" />
-          <strong>{{ chip.label }}</strong>
-          <small>{{ chip.note }}</small>
-        </component>
         <ReportExportButton :file-name="reportFileName" :disabled="!ready || loadingDay" />
         <button type="button" class="cockpit__map-link no-print" @click="openMap">
           <MapIcon :size="15" /> 进入地图 <ArrowUpRight :size="14" />
@@ -285,9 +269,11 @@ function openReminders() {
           <PlotListRail
             :items="features"
             :selected-plot-id="playback.selectedPlotId"
+            :hover-plot-id="hoverPlotId"
             :metric-name="currentMetric?.metric_name ?? ''"
             :unit="currentMetric?.unit"
             @select="selectPlot"
+            @hover="hoverPlotId = $event"
           />
         </aside>
 
@@ -297,11 +283,13 @@ function openReminders() {
             :feature-collection="featureCollection"
             :loading="loadingDay && !features.length"
             :selected-plot-id="playback.selectedPlotId"
+            :hover-plot-id="hoverPlotId"
             :devices="devices"
             :legend="layer?.legend"
             :legend-title="currentMetric?.metric_name"
             :value-unit="currentMetric?.unit"
             @plot-click="selectPlot"
+            @plot-hover="hoverPlotId = $event"
           >
             <template #filters>
               <div class="cockpit__metric-wrap">
@@ -349,11 +337,11 @@ function openReminders() {
         />
         <div class="cockpit__charts">
           <div>
-            <h3>{{ selectedFeature?.plot_code ?? '--' }} 田面水位与目标区间</h3>
+            <h3>{{ selectedFeature?.plot_code ?? '--' }} 田面水位 <small><i class="legend-swatch legend-swatch--water" />水位 <i class="legend-swatch legend-swatch--band" />目标区间</small></h3>
             <EChartView :option="waterOption" :height="132" :save-name="`${selectedCode}_田面水位_${viewDate ?? ''}`" />
           </div>
           <div>
-            <h3>气象站 日均气温与降水</h3>
+            <h3>气象站 <small><i class="legend-swatch legend-swatch--temp" />日均气温 <i class="legend-swatch legend-swatch--rain" />降水 <i class="legend-swatch legend-swatch--cold" />17 °C 冷害线</small></h3>
             <EChartView :option="weatherOption" :height="132" :save-name="`气象站_气温降水_${viewDate ?? ''}`" />
           </div>
         </div>
@@ -393,14 +381,6 @@ function openReminders() {
   font-weight: 700;
 }
 
-.cockpit__mock {
-  padding: 1px 8px;
-  border: 1px solid var(--rf-rice-gold);
-  border-radius: var(--rf-radius-tag);
-  color: #7a5a12;
-  font-size: 12px;
-}
-
 .cockpit__crop {
   color: var(--rf-text-muted);
   font-size: 13px;
@@ -413,36 +393,9 @@ function openReminders() {
   gap: 8px;
 }
 
-.cockpit__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border: 1px solid var(--rf-border-soft);
-  border-radius: var(--rf-radius);
-  background: var(--rf-surface);
-  box-shadow: var(--rf-shadow-xs);
+.cockpit__print-status {
   color: var(--rf-text);
-  font-size: 13px;
-}
-
-.cockpit__chip small {
-  color: var(--rf-text-muted);
   font-size: 12px;
-}
-
-.cockpit__chip--date strong {
-  font-variant-numeric: tabular-nums;
-}
-
-.cockpit__chip--alert {
-  border-color: var(--rf-status-warning-line);
-  background: var(--rf-status-warning-bg);
-  color: var(--rf-status-warning);
-}
-
-.cockpit__chip--button {
-  cursor: pointer;
 }
 
 .cockpit__map-link {
@@ -461,6 +414,8 @@ function openReminders() {
 
 .cockpit__error {
   display: grid;
+  grid-row: 2 / -1;
+  align-content: start;
   justify-items: start;
   gap: 12px;
 }
@@ -534,6 +489,28 @@ function openReminders() {
   font-weight: 650;
 }
 
+.cockpit__charts h3 small {
+  margin-left: 6px;
+  color: var(--rf-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin: 0 3px 0 6px;
+  vertical-align: middle;
+  border-radius: 2px;
+}
+
+.legend-swatch--water { background: #2b7fb8; }
+.legend-swatch--band { height: 8px; background: rgba(43, 127, 184, 0.25); }
+.legend-swatch--temp { background: #d9622b; }
+.legend-swatch--rain { width: 6px; height: 8px; background: #8cc3df; }
+.legend-swatch--cold { border-top: 1px dashed #3b7bbf; background: none; }
+
 @media (max-width: 1280px) {
   .cockpit__dock {
     grid-template-columns: 1fr;
@@ -576,9 +553,6 @@ html.rf-print .cockpit__head {
   margin-bottom: 8px;
 }
 
-html.rf-print .cockpit__chip {
-  box-shadow: none;
-}
 
 html.rf-print .cockpit__main {
   grid-template-columns: minmax(0, 1fr) 300px;

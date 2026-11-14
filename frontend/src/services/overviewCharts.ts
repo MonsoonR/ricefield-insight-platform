@@ -15,8 +15,8 @@ export const EVENT_MARKERS: Record<string, { symbol: string; color: string; labe
   sensor_maintenance: { symbol: 'pin', color: '#6B7280', label: '设备维护' },
 };
 
-const AXIS_LABEL = { color: '#566760', fontSize: 11 };
-const SPLIT_LINE = { lineStyle: { color: '#E4EAE5' } };
+const AXIS_LABEL = { color: '#6B706B', fontSize: 11 };
+const SPLIT_LINE = { lineStyle: { color: '#ECEBE6' } };
 const WATER = '#2B7FB8';
 const BAND = 'rgba(43, 127, 184, 0.14)';
 
@@ -31,7 +31,8 @@ function cursorItem(currentDate: string | undefined) {
     : [];
 }
 
-export function buildWaterLevelOption(series: MetricSeries | undefined, currentDate?: string, compact = false): EChartsOption {
+/** showLegend=false 用于高度不足 160 px 的小图（改进思路 D：小图由标题说明图例）。 */
+export function buildWaterLevelOption(series: MetricSeries | undefined, currentDate?: string, compact = false, showLegend = true): EChartsOption {
   const points = series?.points ?? [];
   const dates = points.map((point) => point.observed_at);
   const bandByDate = new Map((series?.target_band ?? []).map((band) => [band.date, band]));
@@ -47,13 +48,13 @@ export function buildWaterLevelOption(series: MetricSeries | undefined, currentD
       trigger: 'axis',
       valueFormatter: (value) => (value === null || value === undefined ? '--' : `${Number(value).toFixed(1)} cm`),
     },
-    legend: compact ? undefined : { top: 0, right: 8, itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: '#566760' }, data: ['田面水位', '目标区间'] },
+    legend: compact || !showLegend ? undefined : { top: 0, right: 8, itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: '#6B706B' }, data: ['田面水位', '目标区间'] },
     xAxis: {
       type: 'category',
       data: dates,
       boundaryGap: false,
       axisLabel: compact ? { show: false } : { ...AXIS_LABEL, formatter: (value: string) => value.slice(5) },
-      axisLine: { lineStyle: { color: '#DCE5DF' } },
+      axisLine: { lineStyle: { color: '#DEDCD5' } },
       axisTick: { show: false },
     },
     yAxis: {
@@ -65,7 +66,8 @@ export function buildWaterLevelOption(series: MetricSeries | undefined, currentD
     },
     series: [
       { name: '目标下限', type: 'line', data: lower, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
-      { name: '目标区间', type: 'line', data: width, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, areaStyle: { color: BAND }, silent: true, tooltip: { show: false } },
+      // itemStyle 决定图例色块，与浅蓝目标带一致（否则主题会给它分配调色板里的橙色）。
+      { name: '目标区间', type: 'line', data: width, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, itemStyle: { color: 'rgba(43, 127, 184, 0.35)' }, areaStyle: { color: BAND }, silent: true, tooltip: { show: false } },
       {
         name: '田面水位',
         type: 'line',
@@ -116,7 +118,7 @@ export function buildWaterManagementOption(series: MetricSeries | undefined, eve
   return base;
 }
 
-export function buildWeatherOption(series: MetricSeries[], currentDate?: string): EChartsOption {
+export function buildWeatherOption(series: MetricSeries[], currentDate?: string, showLegend = true): EChartsOption {
   const temperature = series.find((item) => item.metric_code === 'air_temperature');
   const rainfall = series.find((item) => item.metric_code === 'rainfall');
   const dates = (temperature ?? rainfall)?.points.map((point) => point.observed_at) ?? [];
@@ -125,12 +127,12 @@ export function buildWeatherOption(series: MetricSeries[], currentDate?: string)
     grid: { left: 36, right: 36, top: 26, bottom: 24 },
     tooltip: { trigger: 'axis' },
     // 图例居中，避开两侧纵轴的单位名。
-    legend: { top: 0, left: 'center', itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: '#566760' }, data: ['日均气温', '降水'] },
+    legend: showLegend ? { top: 0, left: 'center', itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: '#6B706B' }, data: ['日均气温', '降水'] } : undefined,
     xAxis: {
       type: 'category',
       data: dates,
       axisLabel: { ...AXIS_LABEL, formatter: (value: string) => value.slice(5) },
-      axisLine: { lineStyle: { color: '#DCE5DF' } },
+      axisLine: { lineStyle: { color: '#DEDCD5' } },
       axisTick: { show: false },
     },
     yAxis: [
@@ -165,5 +167,56 @@ export function buildWeatherOption(series: MetricSeries[], currentDate?: string)
         },
       },
     ],
+  };
+}
+
+/**
+ * 通用单指标折线（地块画像"其他指标"、地图孪生非水位指标共用），参考元素与水位图同一套画法：
+ * 浅色带为读数合理范围（不代表农艺目标），深色竖线为当前日期，缺失值断开不补 0。
+ */
+export function buildMetricLineOption(
+  series: MetricSeries | undefined,
+  options: { currentDate?: string; normalRange?: { min?: number | null; max?: number | null } | null; color?: string } = {},
+): EChartsOption {
+  const points = series?.points ?? [];
+  const dates = points.map((point) => point.observed_at);
+  const color = options.color ?? '#2E8B57';
+  const range = options.normalRange;
+  const hasRange = range?.min != null && range?.max != null;
+  return {
+    animation: false,
+    grid: { left: 44, right: 16, top: 26, bottom: 24 },
+    tooltip: {
+      trigger: 'axis',
+      valueFormatter: (value) => (value === null || value === undefined ? '--' : `${value} ${series?.unit ?? ''}`),
+    },
+    xAxis: {
+      type: 'category',
+      data: dates,
+      boundaryGap: false,
+      axisLabel: { ...AXIS_LABEL, formatter: (value: string) => value.slice(5) },
+      axisLine: { lineStyle: { color: '#DEDCD5' } },
+      axisTick: { show: false },
+    },
+    yAxis: { type: 'value', name: series?.unit ?? '', scale: true, nameTextStyle: AXIS_LABEL, axisLabel: AXIS_LABEL, splitLine: SPLIT_LINE },
+    series: [{
+      name: series?.metric_name ?? '指标',
+      type: 'line',
+      data: points.map((point) => numeric(point.value)),
+      connectNulls: false,
+      symbol: points.length > 40 ? 'none' : 'circle',
+      symbolSize: 4,
+      lineStyle: { color, width: 2 },
+      itemStyle: { color },
+      markArea: hasRange
+        ? {
+            silent: true,
+            itemStyle: { color: 'rgba(46, 139, 87, 0.06)' },
+            label: { show: false },
+            data: [[{ yAxis: range?.min ?? 0 }, { yAxis: range?.max ?? 0 }]],
+          }
+        : undefined,
+      markLine: dates.length ? { symbol: 'none', silent: true, label: { show: false }, data: cursorItem(options.currentDate) } : undefined,
+    }],
   };
 }

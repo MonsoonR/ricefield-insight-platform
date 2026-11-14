@@ -75,6 +75,13 @@ def test_map_layer_uses_value_color_ramp_and_reminder_stats(client):
     assert props["B02"]["max_reminder_level"] == "attention"
     assert props["B03"]["stage_code"] == "jointing_booting"
     assert props["A01"]["value_min"] <= props["A01"]["value"] <= props["A01"]["value_max"]
+    # 水位图层附带当日目标区间，与地块水位序列的目标带一致
+    band = get(client, f"/api/plots/{PLOT('A02')}/series?metric_code=water_level&start_date=2025-07-22&end_date=2025-07-22")
+    a02_band = band["series"][0]["target_band"][0]
+    assert (props["A02"]["target_min"], props["A02"]["target_max"]) == (a02_band["min"], a02_band["max"])
+    assert props["A02"]["target_name"] == "拔节孕穗期"
+    other = get(client, "/api/map/layers?metric_code=air_temperature&observed_at=2025-07-22")
+    assert "target_min" not in other["layers"][0]["feature_collection"]["features"][0]["properties"]
 
     missing = get(client, "/api/map/layers?metric_code=water_level&observed_at=2025-07-11")
     a03 = next(f["properties"] for f in missing["layers"][0]["feature_collection"]["features"] if f["properties"]["plot_code"] == "A03")
