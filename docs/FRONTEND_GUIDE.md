@@ -42,10 +42,12 @@ Vue 3、TypeScript、Vite、Vue Router、Pinia、Tailwind CSS、shadcn-vue / Rek
 - 回放日期统一来自 store；任何依赖日期的请求都要能丢弃过期响应。
 - 地图色阶、图例、比例尺按 `docs/DESIGN_SYSTEM.md` 实现；`fill_color` 以后端为准，前端只在后端缺省时用同一色阶兜底。
 - Cesium 容器保持稳定高度与 ResizeObserver；页面隐藏后重新显示时要触发一次重绘，避免黑屏。
+- 打印版式写在 `html.rf-print` 选择器下（scoped 样式直接写 `html.rf-print .xxx`，不要用 `:global()`），不要只写在 `@media print` 里；只在纸张设置、`break-*` 这类纯打印属性上用 `@media print`。不需要打印的控件加 `no-print`，只在打印时出现的内容用 `print-only` / `print-only-inline`。新组件若需在打印前重排或截图，用 `utils/printReport.ts` 的 `onPrintModeChange` / `registerPrintPreparer`。
 
-## 当前实现状态（2026-11-06）
+## 当前实现状态（2026-11-14）
 
 - 六页均可打开，API 联动、过期响应处理、地图选择同步已有测试覆盖（`test:map-page` 等）。
+- WP11（2026-11-14）：驾驶舱、地块画像的"导出报告"（`ReportExportButton` → `printReport`）与打印页眉（`ReportHeader`）；`EChartView` 新增 `saveName` 属性（保存图片按钮），进入 / 退出打印模式时无动画重绘；`CesiumMapPanel` 打印时以画布快照代替 WebGL 画布；`main.ts` 调用 `installPrintMode()` 让 Ctrl+P 也进入打印模式。文件名与页眉字段在 `services/reportExport.ts`（`test:report-export`）。
 - WP9、WP10（2026-11-06）：指标对比页以多地块趋势叠加为主图（日 / 小时粒度、时间轴取各地块并集），排行图支持"数值 / 与均值差"，逻辑在 `services/compareView.ts`；预警分析页改名"预警提醒"，数据改用 `/api/reminders`、`/api/reminders/{id}`，类别统计、排序、阈值解析和证据图在 `services/reminderView.ts`；系统说明页的规则表、指标字典、设备清单全部来自 API。前端已删除 `fetchWarnings`、`WarningsResponse` 类型和只剩测试在用的 `services/twinAnalysis.ts`。
 - WP7、WP8（2026-11-06）：地图孪生页与回放 store 双向同步日期、共享选中地块，接入设备与图例（`test:map-page` 增至 14 项，测试替身补充 `@/api/twin`、`@/stores/playback`）；地块画像按回放日期加载摘要、提醒与农事，新增 `services/plotProfileCharts.ts` 与 `overviewCharts.buildWaterManagementOption`。注意：services 之间不要互相 import（Node 测试需要 `.ts` 后缀而 Vite 不允许），共享常量用测试保证一致。
 - WP4 – WP6（2026-11-06）：视觉参数落地；`CesiumMapPanel` 支持 `devices`、`legend`、`legendTitle`、`valueUnit` 属性和内置图层面板 / 比例尺；新增 `stores/playback.ts`（回放日期、播放、倍速、选中地块）、`api/twin.ts`、`services/playback.ts`、`services/overviewCharts.ts`、`services/colorRamp.ts`、`services/mapOverlays.ts`；`components/workbench` 新增 `GrowthStageTimeline`、`PlotListRail`、`PlotInspector`，`components/base` 新增 `ColorRampLegend`、`ReminderCard`。驾驶舱已按设计系统一屏化：数据按"已加载完成的日期"统一展示，播放时请求序号丢弃过期响应。
@@ -67,6 +69,7 @@ npm --prefix frontend run test:overview-charts
 npm --prefix frontend run test:plot-profile-charts
 npm --prefix frontend run test:compare-view
 npm --prefix frontend run test:reminder-view
+npm --prefix frontend run test:report-export
 npm --prefix frontend run build
 ```
 

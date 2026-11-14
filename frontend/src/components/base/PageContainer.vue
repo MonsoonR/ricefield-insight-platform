@@ -7,8 +7,8 @@ const heading = computed(() => props.title || String(route.meta.title || ''));
 const subtitle = computed(() => props.description || String(route.meta.subtitle || ''));
 </script>
 <template>
-  <section class="flex min-w-0 flex-col gap-5">
-    <header v-if="heading || $slots.actions" class="flex flex-wrap items-center justify-between gap-4 pb-1">
+  <section class="page-container flex min-w-0 flex-col gap-5">
+    <header v-if="heading || $slots.actions" class="page-container__header flex flex-wrap items-center justify-between gap-4 pb-1">
       <div class="min-w-0">
         <p v-if="breadcrumb" class="mb-2 text-xs text-[var(--rf-text-soft)]">{{ breadcrumb }}</p>
         <h1 class="text-2xl font-semibold leading-tight tracking-tight text-[var(--rf-primary-dark)]">{{ heading }}</h1>

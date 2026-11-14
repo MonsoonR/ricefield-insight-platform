@@ -17,6 +17,8 @@ export { default as MetricValueTag } from './MetricValueTag.vue';
 export { default as PageContainer } from './PageContainer.vue';
 export { default as RegionSelector } from './RegionSelector.vue';
 export { default as ReminderCard } from './ReminderCard.vue';
+export { default as ReportExportButton } from './ReportExportButton.vue';
+export { default as ReportHeader } from './ReportHeader.vue';
 export { default as SelectControl } from './SelectControl.vue';
 export { default as StatCard } from './StatCard.vue';
 export { default as StatusTag } from './StatusTag.vue';

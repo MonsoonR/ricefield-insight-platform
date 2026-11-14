@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router';
 
 import { fetchMapLayers, fetchMetrics, fetchPlotSeries, fetchPlotSummary, fetchScenarioOverview, getApiErrorMessage } from '@/api';
 import { fetchDevices, fetchGrowthStages, fetchReminders, fetchTimeline, fetchWeatherSeries } from '@/api/twin';
-import { CesiumMapPanel, EChartView, ErrorState, LoadingState, SelectControl } from '@/components/base';
+import { CesiumMapPanel, EChartView, ErrorState, LoadingState, ReportExportButton, ReportHeader, SelectControl } from '@/components/base';
 import GrowthStageTimeline from '@/components/workbench/GrowthStageTimeline.vue';
 import PlotInspector from '@/components/workbench/PlotInspector.vue';
 import PlotListRail from '@/components/workbench/PlotListRail.vue';
@@ -13,6 +13,7 @@ import type { MapFeatureCollection, MapFeatureProperties } from '@/services/mapA
 import { buildWaterLevelOption, buildWeatherOption } from '@/services/overviewCharts';
 import { buildMapTwinLocation } from '@/services/pageLinkage';
 import { windowAround } from '@/services/playback';
+import { buildExportFileName } from '@/services/reportExport';
 import { usePlaybackStore } from '@/stores/playback';
 import type {
   Device,
@@ -93,6 +94,8 @@ const waterChartSeries = computed<MetricSeries | undefined>(() => {
 });
 const waterOption = computed(() => buildWaterLevelOption(waterChartSeries.value, viewDate.value));
 const weatherOption = computed(() => buildWeatherOption(weatherSeries.value, viewDate.value));
+const reportFileName = computed(() => buildExportFileName(['驾驶舱报告', viewDate.value]));
+const selectedCode = computed(() => selectedFeature.value?.plot_code ?? '');
 
 onMounted(async () => {
   resizeObserver = new ResizeObserver(([entry]) => {
@@ -232,6 +235,13 @@ function openReminders() {
 
 <template>
   <div class="cockpit">
+    <ReportHeader
+      report-name="场景驾驶舱报告"
+      :scenario-name="overview?.scenario.scenario_name"
+      :date="viewDate"
+      :data-mode="overview?.data_mode ?? overview?.scenario.data_mode"
+      :plot-label="selectedCode ? `详情为 ${selectedCode}` : null"
+    />
     <header class="cockpit__head">
       <div class="cockpit__title">
         <h1>场景驾驶舱</h1>
@@ -256,7 +266,8 @@ function openReminders() {
           <strong>{{ chip.label }}</strong>
           <small>{{ chip.note }}</small>
         </component>
-        <button type="button" class="cockpit__map-link" @click="openMap">
+        <ReportExportButton :file-name="reportFileName" :disabled="!ready || loadingDay" />
+        <button type="button" class="cockpit__map-link no-print" @click="openMap">
           <MapIcon :size="15" /> 进入地图 <ArrowUpRight :size="14" />
         </button>
       </div>
@@ -338,11 +349,11 @@ function openReminders() {
         <div class="cockpit__charts">
           <div>
             <h3>{{ selectedFeature?.plot_code ?? '--' }} 田面水位与目标区间</h3>
-            <EChartView :option="waterOption" :height="132" />
+            <EChartView :option="waterOption" :height="132" :save-name="`${selectedCode}_田面水位_${viewDate ?? ''}`" />
           </div>
           <div>
             <h3>气象站 日均气温与降水</h3>
-            <EChartView :option="weatherOption" :height="132" />
+            <EChartView :option="weatherOption" :height="132" :save-name="`气象站_气温降水_${viewDate ?? ''}`" />
           </div>
         </div>
       </section>
@@ -550,5 +561,63 @@ function openReminders() {
   .cockpit__charts {
     grid-template-columns: 1fr;
   }
+}
+
+/* 打印版式（A4 横向约 1050px 宽）：页眉 → 地图 + 详情 → 时间轴 → 两张图；地块列表不打印（地图标签已有各地块值）。 */
+html.rf-print .cockpit {
+  display: block;
+  height: auto;
+  min-height: 0;
+}
+
+html.rf-print .cockpit__head {
+  margin-bottom: 8px;
+}
+
+html.rf-print .cockpit__chip {
+  box-shadow: none;
+}
+
+html.rf-print .cockpit__main {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+  gap: 10px;
+}
+
+html.rf-print .cockpit__rail {
+  display: none;
+}
+
+html.rf-print .cockpit__map {
+  order: 0;
+  height: auto;
+}
+
+/* 地图快照限高，保证"页眉 + 地图 + 详情"落在第一页。 */
+html.rf-print .cockpit__map :deep(.map-panel__snapshot[src]) {
+  width: auto;
+  max-width: 100%;
+  max-height: 130mm;
+  margin: 0 auto;
+}
+
+html.rf-print .cockpit__inspector {
+  overflow: visible;
+  zoom: 0.8;
+}
+
+html.rf-print .cockpit__dock {
+  grid-template-columns: 1fr;
+  margin-top: 10px;
+  break-before: page;
+}
+
+html.rf-print .cockpit__charts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* 第二页空间充裕，打印时两张图加高（图表在进入打印模式时按新尺寸重绘）。 */
+html.rf-print .cockpit__charts :deep(.echart-view) {
+  height: 240px !important;
 }
 </style>

@@ -231,4 +231,80 @@ body {
 }
 
 :focus-visible { outline: 2px solid var(--rf-primary); outline-offset: 3px; }
+
+/* ---------- 报告导出（浏览器打印） ----------
+ * 打印版式写在 html.rf-print 下（见 utils/printReport.ts）：进入打印前先加这个 class，
+ * 页面在屏幕上按 A4 横向内容宽度 277 mm 排版，图表据此重绘，打印时宽度一致。 */
+.print-only,
+.print-only-inline {
+  display: none;
+}
+
+.rf-print .print-only-inline {
+  display: inline;
+}
+
+html.rf-print,
+html.rf-print body,
+html.rf-print #app {
+  min-width: 0;
+  min-height: 0;
+  background: #fff !important;
+}
+
+.rf-print .no-print {
+  display: none !important;
+}
+
+.rf-print .print-only {
+  display: block;
+}
+
+.rf-print .app-shell,
+.rf-print .app-shell__body {
+  min-height: 0 !important;
+  background: #fff !important;
+}
+
+.rf-print .app-main {
+  flex: none;
+  width: 277mm;
+  max-width: 277mm;
+  padding: 0 !important;
+}
+
+.rf-print .panel,
+.rf-print .panel--raised {
+  box-shadow: none !important;
+}
+
+/* 有报告页眉的页面，打印时页眉代替页面标题栏。 */
+.rf-print .page-container:has(> .report-header) {
+  gap: 12px;
+}
+
+.rf-print .page-container:has(> .report-header) > .page-container__header {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .panel,
+  .panel--raised {
+    break-inside: avoid;
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }

@@ -4,11 +4,20 @@
     description="全面了解单个地块的基础信息、指标状态与变化趋势。"
   >
     <template #actions>
-      <Button variant="outline" @click="returnToMap">
+      <ReportExportButton :file-name="reportFileName" :disabled="!summary || loading" />
+      <Button variant="outline" class="no-print" @click="returnToMap">
         <RollbackOutlined />
         返回地图
       </Button>
     </template>
+
+    <ReportHeader
+      report-name="地块画像报告"
+      :scenario-name="scenario?.scenario_name"
+      :date="asOfDate || latestDate"
+      :data-mode="scenario?.data_mode"
+      :plot-label="summary ? `${summary.plot.plot_code} ${summary.plot.plot_name ?? ''}`.trim() : null"
+    />
 
     <section v-if="plotNotFound" class="plot-empty panel">
       <EmptyState compact description="未找到对应地块，请返回地图选择一个可用地块。" />
@@ -38,7 +47,7 @@
           <strong :title="fact.value">{{ fact.value }}</strong>
         </div>
       </div>
-      <div class="plot-summary__actions">
+      <div class="plot-summary__actions no-print">
         <Button as-child>
           <RouterLink :to="mapTwinLocation">
             <AimOutlined />
@@ -62,7 +71,7 @@
           <div><dt>预计成熟</dt><dd>{{ growth.expected_maturity_date ?? '--' }}</dd></div>
         </dl>
       </header>
-      <EChartView :option="growthOption" :height="200" />
+      <EChartView :option="growthOption" :height="200" :save-name="`${summary?.plot.plot_code ?? ''}_生育进度_${asOfDate || '季末'}`" />
     </section>
 
     <div class="plot-body">
@@ -113,15 +122,17 @@
 
       <section class="plot-trend panel">
         <header class="plot-trend__header">
-          <h3 class="section-title">指标趋势</h3>
-          <SelectControl
-            v-model="selectedTrendMetric"
-            :options="trendMetricOptions"
-            :allow-empty="false"
-            placeholder="选择指标"
-          />
+          <h3 class="section-title">指标趋势<span class="print-only-inline"> · {{ selectedTrendLabel }}</span></h3>
+          <div class="plot-trend__select no-print">
+            <SelectControl
+              v-model="selectedTrendMetric"
+              :options="trendMetricOptions"
+              :allow-empty="false"
+              placeholder="选择指标"
+            />
+          </div>
         </header>
-        <div class="plot-trend__range">
+        <div class="plot-trend__range no-print">
           <ToggleGroup
             type="single"
             variant="outline"
@@ -141,7 +152,7 @@
           </ToggleGroup>
         </div>
         <EmptyState v-if="!loading && trendPoints.length === 0" compact description="暂无趋势数据" />
-        <EChartView v-else :option="trendOption" :height="280" />
+        <EChartView v-else :option="trendOption" :height="280" :save-name="trendSaveName" />
       </section>
     </div>
 
@@ -169,7 +180,7 @@
       <section class="warnings-panel panel">
         <header class="warnings-panel__header">
           <h3 class="section-title">提醒历史</h3>
-          <RouterLink to="/warnings" class="rf-action-link">预警提醒页</RouterLink>
+          <RouterLink to="/warnings" class="rf-action-link no-print">预警提醒页</RouterLink>
         </header>
         <p class="plot-history__summary">
           截至 {{ asOfDate || '季末' }} 共 {{ plotReminders.length }} 条：
@@ -219,6 +230,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import {
+  fetchCurrentScenario,
   fetchMetrics,
   fetchPlots,
   fetchPlotSeries,
@@ -233,11 +245,14 @@ import {
   ErrorState,
   PageContainer,
   ReminderCard,
+  ReportExportButton,
+  ReportHeader,
   SelectControl,
   StatusTag,
 } from '@/components/base';
 import { buildWaterManagementOption } from '@/services/overviewCharts';
 import { buildGrowthProgressOption } from '@/services/plotProfileCharts';
+import { buildExportFileName } from '@/services/reportExport';
 import { usePlaybackStore } from '@/stores/playback';
 import { reminderCategoryLabel, type ReminderCategoryCode } from '@/utils/status';
 import { Button } from '@/components/ui/button';
@@ -258,6 +273,7 @@ import type {
   PlotSeriesResponse,
   PlotSummaryResponse,
   Reminder,
+  TwinScenario,
 } from '@/types/api';
 
 interface MetricSnap {
@@ -285,6 +301,7 @@ const series = ref<PlotSeriesResponse>();
 const playback = usePlaybackStore();
 const asOfDate = computed(() => playback.currentDate);
 const growth = ref<GrowthStagesResponse>();
+const scenario = ref<TwinScenario>();
 const plotReminders = ref<Reminder[]>([]);
 const plotEvents = ref<FarmEvent[]>([]);
 const selectedTrendMetric = ref<string | undefined>('');
@@ -442,6 +459,16 @@ const trendOption = computed<EChartsOption>(() => (activeSeries.value?.target_ba
   : trendLineOption.value));
 
 const growthOption = computed(() => buildGrowthProgressOption(growth.value, asOfDate.value));
+const reportFileName = computed(() =>
+  buildExportFileName(['地块画像', summary.value?.plot.plot_code, asOfDate.value || latestDate.value]),
+);
+const selectedTrendLabel = computed(
+  () => trendMetricOptions.value.find((option) => option.value === selectedTrendMetric.value)?.label ?? '',
+);
+const trendSaveName = computed(() => {
+  const metricName = metricSnapshots.value.find((item) => item.metric_code === selectedTrendMetric.value)?.metric_name;
+  return `${summary.value?.plot.plot_code ?? ''}_${metricName ?? '趋势'}_${asOfDate.value || latestDate.value}`;
+});
 
 const keyEvents = computed(() =>
   plotEvents.value.filter((event) => !['irrigation', 'drainage'].includes(event.event_type)),
@@ -566,12 +593,15 @@ async function initialize() {
   loading.value = true;
   error.value = '';
   try {
-    const [plotData, metricData] = await Promise.all([
+    const [plotData, metricData, scenarioData] = await Promise.all([
       fetchPlots(),
       fetchMetrics(),
+      // 场景信息只用于报告页眉，失败不影响画像。
+      fetchCurrentScenario().catch(() => undefined),
     ]);
     plots.value = plotData.items;
     metrics.value = metricData.items;
+    scenario.value = scenarioData;
     selectedPlotId.value = selectedPlotId.value || plotData.items[0]?.plot_id || '';
     await loadPlot();
   } catch (currentError) {
@@ -971,6 +1001,11 @@ function calculatePolygonAreaMu(plot: Plot) {
   margin-bottom: 12px;
 }
 
+.plot-trend__select {
+  flex: 1;
+  min-width: 0;
+}
+
 .plot-trend__range {
   margin-bottom: 14px;
 }
@@ -1213,5 +1248,78 @@ function calculatePolygonAreaMu(plot: Plot) {
   .plot-summary__facts {
     grid-template-columns: 1fr;
   }
+}
+
+/* 打印版式（A4 横向）：身份栏 → 生育进度 → 基础信息 + 指标快照 → 整宽趋势图 → 提醒、农事、批次。 */
+html.rf-print .plot-summary {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+html.rf-print .plot-summary__facts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 10px;
+}
+
+/* 指标快照在打印时压缩为 6 列小卡片，让趋势图能和它排在同一页。 */
+html.rf-print .metric-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+html.rf-print .metric-snap {
+  padding: 8px 10px;
+  box-shadow: none;
+}
+
+html.rf-print .metric-snap__value strong {
+  font-size: 18px;
+}
+
+html.rf-print .plot-trend__header h3 {
+  white-space: nowrap;
+}
+
+/* 趋势图打印时压低，与指标快照排在同一页。 */
+html.rf-print .plot-trend :deep(.echart-view) {
+  height: 200px !important;
+}
+
+html.rf-print .plot-history__list,
+html.rf-print .plot-events {
+  max-height: none;
+  overflow: visible;
+}
+
+html.rf-print .plot-summary__fact {
+  border-top: 0;
+  padding: 0 12px;
+}
+
+html.rf-print .plot-body {
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 10px;
+}
+
+html.rf-print .plot-trend {
+  grid-column: 1 / -1;
+  break-inside: avoid;
+}
+
+html.rf-print .plot-bottom-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+html.rf-print .plot-bottom-grid > :first-child {
+  grid-column: 1 / -1;
+  order: 2;
+  break-inside: avoid;
+}
+
+html.rf-print .plot-growth,
+html.rf-print .plot-metrics,
+html.rf-print .warnings-panel,
+html.rf-print .plot-note-panel {
+  break-inside: avoid;
 }
 </style>

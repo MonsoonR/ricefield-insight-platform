@@ -42,7 +42,7 @@
         />
       </div>
 
-      <button type="button" class="inspector__action" @click="emit('open-profile', feature.plot_id ?? '')">
+      <button type="button" class="inspector__action no-print" @click="emit('open-profile', feature.plot_id ?? '')">
         查看地块画像
         <ArrowUpRight :size="14" />
       </button>

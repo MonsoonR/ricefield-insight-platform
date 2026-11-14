@@ -411,4 +411,10 @@ function seekFromPointer(event: MouseEvent) {
   color: var(--rf-text-soft);
   font-size: 11px;
 }
+
+html.rf-print .timeline__btn,
+html.rf-print .timeline__speed,
+html.rf-print .timeline__link {
+  display: none;
+}
 </style>

@@ -56,8 +56,8 @@
         </Table>
 
         <footer v-if="showPagination" class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--rf-border-soft)] px-4 py-3">
-          <span class="text-xs text-[var(--rf-text-muted)]">{{ totalText }}</span>
-          <div class="flex items-center gap-2">
+          <span class="text-xs text-[var(--rf-text-muted)]">{{ totalText }}<span class="print-only-inline"> · 打印第 {{ currentPage }} / {{ totalPages }} 页</span></span>
+          <div class="no-print flex items-center gap-2">
             <Button variant="outline" size="sm" :disabled="currentPage <= 1" @click="currentPage -= 1">
               上一页
             </Button>

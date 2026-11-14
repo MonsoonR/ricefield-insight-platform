@@ -9,10 +9,12 @@
     </header>
     <div class="map-panel__canvas" :style="{ height: `${height}px`, minHeight: `${height}px` }">
       <div ref="containerRef" class="map-panel__cesium" />
-      <div v-if="$slots.filters" class="map-panel__filters">
+      <!-- 打印时用画布快照代替 WebGL 画布（WebGL 不保留绘制缓冲，直接打印可能是空白或被拉伸）。 -->
+      <img ref="snapshotRef" class="map-panel__snapshot" alt="地图快照">
+      <div v-if="$slots.filters" class="map-panel__filters no-print">
         <slot name="filters" />
       </div>
-      <div class="map-panel__tools map-panel__tools--left">
+      <div class="map-panel__tools map-panel__tools--left no-print">
         <button type="button" title="定位选中地块" aria-label="定位选中地块" @click="locateSelectedPlot">
           <AimOutlined />
         </button>
@@ -30,13 +32,13 @@
           <HomeOutlined />
         </button>
       </div>
-      <div v-if="layerPanelOpen" class="map-panel__layers" role="group" aria-label="图层开关">
+      <div v-if="layerPanelOpen" class="map-panel__layers no-print" role="group" aria-label="图层开关">
         <label v-for="item in layerOptions" :key="item.key">
           <input v-model="layerState[item.key]" type="checkbox">
           <span>{{ item.label }}</span>
         </label>
       </div>
-      <div class="map-panel__tools map-panel__tools--right">
+      <div class="map-panel__tools map-panel__tools--right no-print">
         <button type="button" title="放大" @click="zoomIn">
           <PlusOutlined />
         </button>
@@ -103,6 +105,7 @@ import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 
 import ColorRampLegend from '@/components/base/ColorRampLegend.vue';
+import { onPrintModeChange, registerPrintPreparer } from '@/utils/printReport';
 import {
   resolvePlotVisualStatus,
   resolvePlotVisualStyle,
@@ -153,7 +156,10 @@ const emit = defineEmits<{
 }>();
 
 const containerRef = ref<HTMLDivElement>();
+const snapshotRef = ref<HTMLImageElement>();
 const viewer = shallowRef<Viewer>();
+let unregisterPrintPreparer: (() => void) | undefined;
+let unregisterPrintMode: (() => void) | undefined;
 const dataSource = shallowRef<GeoJsonDataSource>();
 const imageryError = ref('');
 const polygonAlpha = computed(() => (layerState.translucent ? 0.6 : 1));
@@ -235,6 +241,10 @@ onMounted(async () => {
   });
   resizeObserver.observe(containerRef.value);
   document.addEventListener('visibilitychange', handleVisibilityChange);
+  unregisterPrintMode = onPrintModeChange((active) => {
+    if (active) captureSnapshot();
+  });
+  unregisterPrintPreparer = registerPrintPreparer(prepareSnapshot);
 
   await setupImageryLayer();
   scheduleViewerResize();
@@ -250,6 +260,8 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   renderRequestId += 1;
   document.removeEventListener('visibilitychange', handleVisibilityChange);
+  unregisterPrintMode?.();
+  unregisterPrintPreparer?.();
   removeCameraListener?.();
   removeCameraListener = undefined;
   clearDevices();
@@ -303,6 +315,26 @@ watch(
   },
   { deep: true },
 );
+
+/** 先渲染一帧再立即读像素，绘制缓冲在同一任务内仍有效。 */
+function captureSnapshot() {
+  const currentViewer = viewer.value;
+  const image = snapshotRef.value;
+  if (!currentViewer || currentViewer.isDestroyed() || !image) return;
+  try {
+    currentViewer.scene.render();
+    image.src = currentViewer.scene.canvas.toDataURL('image/png');
+  } catch {
+    // 底图跨域等原因导致无法读取时，保留 WebGL 画布直接打印。
+    image.removeAttribute('src');
+  }
+}
+
+/** "导出报告"按钮走这里：截图后等图片解码完再打印，避免打印出空白。 */
+async function prepareSnapshot() {
+  captureSnapshot();
+  await snapshotRef.value?.decode?.().catch(() => undefined);
+}
 
 function handleVisibilityChange() {
   if (document.visibilityState === 'visible') {
@@ -1095,5 +1127,30 @@ function resolveCssColor(value: string): string {
     left: 12px;
     padding: 10px;
   }
+}
+
+.map-panel__snapshot {
+  display: none;
+}
+
+/* 打印模式（html.rf-print）：隐藏 WebGL 画布，换成等比缩放的快照；容器高度跟随快照，避免裁切或拉伸。 */
+html.rf-print .map-panel__canvas:has(.map-panel__snapshot[src]) {
+  height: auto !important;
+  min-height: 0 !important;
+  background: #fff;
+}
+
+html.rf-print .map-panel__snapshot[src] {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+html.rf-print .map-panel__snapshot[src] ~ .map-panel__notice {
+  display: none;
+}
+
+html.rf-print .map-panel__canvas:has(.map-panel__snapshot[src]) .map-panel__cesium {
+  display: none;
 }
 </style>

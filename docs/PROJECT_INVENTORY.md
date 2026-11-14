@@ -5,7 +5,7 @@
 ## 当前结论
 
 - 2026-11-06 项目纠偏：定位改为"面向稻田水分管理与生育期识别的数字孪生平台"（大创兼毕设），先 Mock 后接真实传感器，只做智能提醒不做控制。见 `docs/REALIGNMENT_2026-11.md`。
-- **后端 WP1 – WP3 与前端 WP4 – WP10 已完成：六页都已按新定位重写。** 接下来是 WP11 报告导出和 WP12 全站验收与文档回写。
+- **后端 WP1 – WP3 与前端 WP4 – WP11 已完成：六页都已按新定位重写，驾驶舱与地块画像可导出报告。** 接下来是 WP12 全站验收与文档回写。
 - 前端技术栈（Vue 3 + Tailwind CSS + shadcn-vue / Reka UI + ECharts + Cesium）已就绪，不需要再迁移框架。
 - 2026-11-05 已确认 Claude 内置浏览器可以访问本地开发服务，此前"浏览器被管理员策略拦截、无法视觉验收"的限制已解除。
 - 核对时分支为 `main`，相对 `origin/main` 领先若干提交（未推送）。未来任务仍应现场查看 Git 状态。
@@ -32,7 +32,7 @@
 | `backend/app/services/database_data.py`、`models/`、`db/`、`alembic/` | 可选持久化 | 阶段 B 扩展 |
 | `backend/app/schemas/`、`core/metric_dictionary.py` | 数据结构与指标字典 | WP1 按 v2 修改 |
 | `backend/tests/` | 后端测试 | WP1 起补"地块性格"和提醒测试 |
-| `frontend/src/services/__tests__/` | 11 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
+| `frontend/src/services/__tests__/` | 12 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
 
 ## 六页现状
 
@@ -65,4 +65,4 @@
 
 ## 接下来怎么继续
 
-WP1 – WP10 已完成。下一步是 WP11（报告导出：打印样式 + 图表保存图片），然后 WP12 全站两种尺寸截图验收并按实际画面回写用户手册与演示脚本。
+WP1 – WP11 已完成。下一步是 WP12：全站两种尺寸截图验收，地块画像水位图改为主宽度布局，并按实际画面整体重写用户手册、校对演示脚本。
