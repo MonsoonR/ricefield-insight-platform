@@ -193,6 +193,8 @@ WP4 与 WP1 – WP3 可以并行。
 
 运行全部后端与前端测试、构建；六页两种尺寸截图；按实际画面重写 `docs/USER_MANUAL.md`，校对 `docs/DEMO_SCRIPT.md`，更新 `docs/RELEASE_CHECKLIST.md` 与 `docs/PROJECT_INVENTORY.md`。
 
+2026-11-14 走查发现的 20 条界面问题（U01 – U20）与 UI 改进思路见 `docs/UI_REVIEW_2026-11-14.md`。其中修复问题属于验收范围；视觉方向调整（改进思路 A – G）待用户确认后再排入。
+
 ## WP13 模拟实时模式（P1）
 
 后端演示时钟按设定倍速推进，`/api/realtime/latest` 返回新读数；前端开关进入实时模式后轮询刷新驾驶舱。为阶段 B 真实上报保留同一前端路径。
