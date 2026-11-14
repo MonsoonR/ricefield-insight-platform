@@ -321,6 +321,7 @@ function openReminders() {
             :water-series="waterSeries"
             :reminders="selectedReminders"
             :current-date="viewDate"
+            :max-reminders="2"
             @open-profile="openProfile"
             @select-reminder="openReminders"
           />
@@ -366,7 +367,8 @@ function openReminders() {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
-  height: calc(100vh - var(--rf-header-height) - 32px);
+  /* 扣掉顶栏和主区上下内边距（lg 下各 24px），1440×900 下正好一屏不出现页面滚动。 */
+  height: calc(100vh - var(--rf-header-height) - 48px);
   min-height: 720px;
 }
 

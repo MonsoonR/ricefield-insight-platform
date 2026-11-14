@@ -32,7 +32,7 @@
 | `backend/app/services/database_data.py`、`models/`、`db/`、`alembic/` | 可选持久化 | 阶段 B 扩展 |
 | `backend/app/schemas/`、`core/metric_dictionary.py` | 数据结构与指标字典 | WP1 按 v2 修改 |
 | `backend/tests/` | 后端测试 | WP1 起补"地块性格"和提醒测试 |
-| `frontend/src/services/__tests__/` | 12 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
+| `frontend/src/services/__tests__/` | 13 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
 
 ## 六页现状
 

@@ -24,16 +24,11 @@ function numeric(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function cursorLine(currentDate: string | undefined) {
+/** 当前日期竖线：自带样式且不显示文字，避免继承参考线的标签（之前会被误标成"田面""冷害线"）。 */
+function cursorItem(currentDate: string | undefined) {
   return currentDate
-    ? {
-        symbol: 'none',
-        silent: true,
-        label: { show: false },
-        lineStyle: { color: '#263C32', width: 1.5, type: 'solid' as const },
-        data: [{ xAxis: currentDate }],
-      }
-    : undefined;
+    ? [{ xAxis: currentDate, label: { show: false }, lineStyle: { color: '#263C32', width: 1.5, type: 'solid' as const } }]
+    : [];
 }
 
 export function buildWaterLevelOption(series: MetricSeries | undefined, currentDate?: string, compact = false): EChartsOption {
@@ -83,9 +78,13 @@ export function buildWaterLevelOption(series: MetricSeries | undefined, currentD
         markLine: {
           symbol: 'none',
           silent: true,
-          label: { show: !compact, formatter: '田面', color: '#6B7B72', fontSize: 10 },
+          label: { show: false },
           lineStyle: { color: '#8A6A3F', type: 'dashed', width: 1 },
-          data: [{ yAxis: 0 }, ...(cursorLine(currentDate)?.data ?? [])],
+          // 田面标签放在线的左端内侧，不会被右边界截断。
+          data: [
+            { yAxis: 0, label: { show: !compact, formatter: '田面 0 cm', position: 'insideStartTop', color: '#8A6A3F', fontSize: 10 } },
+            ...cursorItem(currentDate),
+          ],
         },
       },
     ],
@@ -125,7 +124,8 @@ export function buildWeatherOption(series: MetricSeries[], currentDate?: string)
     animation: false,
     grid: { left: 36, right: 36, top: 26, bottom: 24 },
     tooltip: { trigger: 'axis' },
-    legend: { top: 0, right: 8, itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: '#566760' }, data: ['日均气温', '降水'] },
+    // 图例居中，避开两侧纵轴的单位名。
+    legend: { top: 0, left: 'center', itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: '#566760' }, data: ['日均气温', '降水'] },
     xAxis: {
       type: 'category',
       data: dates,
@@ -156,9 +156,12 @@ export function buildWeatherOption(series: MetricSeries[], currentDate?: string)
         markLine: {
           symbol: 'none',
           silent: true,
-          label: { formatter: '17 °C 冷害线', color: '#3B7BBF', fontSize: 10, position: 'insideEndTop' },
+          label: { show: false },
           lineStyle: { color: '#3B7BBF', type: 'dashed', width: 1 },
-          data: [{ yAxis: 17 }, ...(cursorLine(currentDate)?.data ?? [])],
+          data: [
+            { yAxis: 17, label: { show: true, formatter: '17 °C 冷害线', position: 'insideStartTop', color: '#3B7BBF', fontSize: 10 } },
+            ...cursorItem(currentDate),
+          ],
         },
       },
     ],

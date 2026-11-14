@@ -75,7 +75,7 @@ async function pageFixture(t, query = {}) {
       useRouter: () => ({ replace: async ({ query }) => { route.query = { ...query }; } }),
     };
     if (id === '@/api') return api;
-    if (id === '@/api/twin') return { fetchDevices: async () => ({ items: [] }) };
+    if (id === '@/api/twin') return { fetchDevices: async () => ({ items: [] }), fetchReminders: async () => ({ items: [] }) };
     if (id === '@/stores/playback') return { usePlaybackStore: () => playback };
     if (id === '@/services/overviewCharts') return overviewCharts;
     if (id === '@/services/mapAnalysis') return mapAnalysis;

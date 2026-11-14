@@ -33,7 +33,13 @@
       <div class="plot-summary__identity">
         <div class="plot-summary__id">
           <strong>{{ summary.plot.plot_code }}</strong>
-          <StatusTag :status="plotOverallStatus" />
+          <span
+            v-if="dayReminderLevel"
+            class="plot-summary__alert"
+            :style="{ color: dayReminderMeta.color, background: dayReminderMeta.background, borderColor: dayReminderMeta.border }"
+            :title="`${asOfDate || '季末'} 仍在触发的提醒`"
+          >当日{{ dayReminderMeta.label }} · {{ dayReminders.length }} 条</span>
+          <span v-else class="plot-summary__calm">当日无提醒</span>
         </div>
         <h2>{{ summary.plot.plot_name || summary.plot.plot_code }}</h2>
         <span class="plot-summary__region">
@@ -74,55 +80,40 @@
       <EChartView :option="growthOption" :height="200" :save-name="`${summary?.plot.plot_code ?? ''}_生育进度_${asOfDate || '季末'}`" />
     </section>
 
-    <div class="plot-body">
-      <aside class="plot-info panel">
-        <h3 class="section-title">基础信息</h3>
-        <dl class="info-list">
-          <div><dt>地块编号</dt><dd>{{ summary?.plot.plot_code || '--' }}</dd></div>
-          <div><dt>地块名称</dt><dd>{{ summary?.plot.plot_name || '--' }}</dd></div>
-          <div><dt>所属区域</dt><dd>{{ summary?.plot.region || '--' }}</dd></div>
-          <div><dt>地块面积</dt><dd>{{ plotArea }}</dd></div>
-          <div><dt>水稻品种</dt><dd>{{ riceVariety }}</dd></div>
-          <div><dt>插秧日期</dt><dd>{{ transplantDate }}</dd></div>
-          <div><dt>数据来源</dt><dd>{{ latestDataSource }}</dd></div>
-          <div><dt>观测批次</dt><dd>{{ latestBatchId }}</dd></div>
-        </dl>
-      </aside>
-
-      <section class="plot-metrics">
-        <header class="plot-metrics__header">
-          <h3 class="section-title">指标快照</h3>
-          <span class="section-subtitle">{{ latestDate }} 观测数据</span>
+    <div class="plot-water-row">
+      <section class="plot-water panel">
+        <header class="plot-trend__header">
+          <div>
+            <h3 class="section-title">水分管理 · 田面水位与目标区间</h3>
+            <p class="section-subtitle">浅蓝带为当前生育期目标水位，棕色虚线为田面（0 cm）；三角、方块等标记为复水、排水、晒田等农事。</p>
+          </div>
+          <div class="plot-trend__range no-print">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              :model-value="trendRange"
+              class="plot-trend__range-toggle"
+              @update:model-value="handleTrendRangeUpdate"
+            >
+              <ToggleGroupItem
+                v-for="option in trendRangeOptions"
+                :key="option.value"
+                :value="option.value"
+                class="data-[state=on]:bg-[var(--rf-primary)] data-[state=on]:text-white"
+              >
+                {{ option.label }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </header>
-        <EmptyState v-if="!loading && metricSnapshots.length === 0" compact description="当前地块暂无指标数据" />
-        <div v-else class="metric-grid">
-          <article
-            v-for="item in metricSnapshots"
-            :key="item.metric_code"
-            class="metric-snap"
-            :class="`metric-snap--${item.level}`"
-          >
-            <header>
-              <span class="metric-snap__name">{{ item.metric_name }}</span>
-              <StatusTag :status="item.quality_flag" />
-            </header>
-            <div class="metric-snap__value">
-              <strong>{{ formatMetricValue(item.value) }}</strong>
-              <small v-if="item.value !== null && item.value !== undefined">{{ item.unit }}</small>
-            </div>
-            <div class="metric-snap__change" :class="item.changeClass">
-              <RiseOutlined v-if="item.direction === 'up'" />
-              <FallOutlined v-if="item.direction === 'down'" />
-              <MinusOutlined v-if="item.direction === 'flat'" />
-              <span>{{ item.changeText }}</span>
-            </div>
-          </article>
-        </div>
+        <EmptyState v-if="!loading && waterPoints.length === 0" compact description="暂无水位数据" />
+        <EChartView v-else :option="waterOption" :height="300" :save-name="`${summary?.plot.plot_code ?? ''}_田面水位_${asOfDate || latestDate}`" />
       </section>
 
       <section class="plot-trend panel">
         <header class="plot-trend__header">
-          <h3 class="section-title">指标趋势<span class="print-only-inline"> · {{ selectedTrendLabel }}</span></h3>
+          <h3 class="section-title">其他指标<span class="print-only-inline"> · {{ selectedTrendLabel }}</span></h3>
           <div class="plot-trend__select no-print">
             <SelectControl
               v-model="selectedTrendMetric"
@@ -132,29 +123,45 @@
             />
           </div>
         </header>
-        <div class="plot-trend__range no-print">
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            :model-value="trendRange"
-            class="plot-trend__range-toggle"
-            @update:model-value="handleTrendRangeUpdate"
-          >
-            <ToggleGroupItem
-              v-for="option in trendRangeOptions"
-              :key="option.value"
-              :value="option.value"
-              class="data-[state=on]:bg-[var(--rf-primary)] data-[state=on]:text-white"
-            >
-              {{ option.label }}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        </div>
         <EmptyState v-if="!loading && trendPoints.length === 0" compact description="暂无趋势数据" />
-        <EChartView v-else :option="trendOption" :height="280" :save-name="trendSaveName" />
+        <EChartView v-else :option="trendLineOption" :height="260" :save-name="trendSaveName" />
+        <p class="plot-history__note">时间范围与左侧水位图一致；浅绿带为读数合理范围（超出视为读数异常，不代表农艺上合适）。</p>
       </section>
     </div>
+
+    <section class="plot-metrics panel">
+      <header class="plot-metrics__header">
+        <h3 class="section-title">指标快照</h3>
+        <span class="section-subtitle">截至 {{ latestDate }} 的最近一次观测；变化为与前一次观测的差值；只有读数异常时才标出</span>
+      </header>
+      <EmptyState v-if="!loading && metricSnapshots.length === 0" compact description="当前地块暂无指标数据" />
+      <div v-else class="metric-groups">
+        <div v-for="group in snapshotGroups" :key="group.key" class="metric-group" :class="`metric-group--${group.key}`">
+          <h4>{{ group.label }}<small>{{ group.note }}</small></h4>
+          <div class="metric-grid">
+            <article
+              v-for="item in group.items"
+              :key="item.metric_code"
+              class="metric-snap"
+              :class="{ 'metric-snap--flagged': item.quality_flag !== 'normal' && item.quality_flag !== 'empty' }"
+            >
+              <header>
+                <span class="metric-snap__name">{{ item.metric_name }}</span>
+                <StatusTag v-if="item.quality_flag !== 'normal' && item.quality_flag !== 'empty'" :status="item.quality_flag" />
+              </header>
+              <div class="metric-snap__value">
+                <strong>{{ formatMetricValue(item.value) }}</strong>
+                <small v-if="item.value !== null && item.value !== undefined">{{ item.unit }}</small>
+              </div>
+              <div class="metric-snap__change">
+                <span v-if="item.change.direction !== 'none'">较前次 {{ item.change.text }}</span>
+                <span v-if="item.observedAt !== latestDate.slice(5)" :title="`最近一次观测在 ${item.observedAt}`">{{ item.observedAt }} 测</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="plot-bottom-grid">
       <DataTable
@@ -169,7 +176,7 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'quality_flag'">
-            <StatusTag :status="record.quality_flag as string" />
+            <StatusTag :status="record.quality_flag as string" quiet />
           </template>
           <template v-if="column.key === 'data_source_id'">
             {{ sourceLabel(record.data_source_id as string | null | undefined) }}
@@ -220,9 +227,6 @@
 import {
   Crosshair as AimOutlined,
   MapPin as EnvironmentOutlined,
-  Minus as MinusOutlined,
-  TrendingDown as FallOutlined,
-  TrendingUp as RiseOutlined,
   Undo2 as RollbackOutlined,
 } from 'lucide-vue-next';
 import type { EChartsOption } from 'echarts';
@@ -252,9 +256,18 @@ import {
 } from '@/components/base';
 import { buildWaterManagementOption } from '@/services/overviewCharts';
 import { buildGrowthProgressOption } from '@/services/plotProfileCharts';
+import {
+  deviceLabel,
+  remindersActiveOn,
+  snapshotChange,
+  snapshotGroup,
+  worstReminderLevel,
+  type SnapshotChange,
+  type SnapshotGroup,
+} from '@/services/plotProfileView';
 import { buildExportFileName } from '@/services/reportExport';
 import { usePlaybackStore } from '@/stores/playback';
-import { reminderCategoryLabel, type ReminderCategoryCode } from '@/utils/status';
+import { reminderCategoryLabel, reminderMeta, type ReminderCategoryCode } from '@/utils/status';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
@@ -262,7 +275,6 @@ import {
   buildPlotDetailRequestPlan,
   shouldReloadPlotDetail,
 } from '@/services/pageLinkage';
-import { mapQualityToStatus, type StatusLevel } from '@/utils/status';
 import type { TableColumnsType } from '@/types/table';
 import type {
   FarmEvent,
@@ -282,11 +294,16 @@ interface MetricSnap {
   value: number | string | null;
   unit: string;
   quality_flag: string;
-  level: StatusLevel;
-  direction: 'up' | 'down' | 'flat';
-  changeText: string;
-  changeClass: string;
+  group: SnapshotGroup;
+  observedAt: string;
+  change: SnapshotChange;
 }
+
+const SNAPSHOT_GROUPS: Array<{ key: SnapshotGroup; label: string; note: string }> = [
+  { key: 'monitor', label: '田间监测', note: '每小时，日聚合' },
+  { key: 'survey', label: '长势与调查', note: '每日或每 5 天' },
+  { key: 'lab', label: '土壤化验', note: '每季一次' },
+];
 
 const route = useRoute();
 const router = useRouter();
@@ -361,25 +378,21 @@ const latestObservation = computed(() =>
   [...(summary.value?.latest_observations ?? [])].sort((a, b) => b.observed_at.localeCompare(a.observed_at))[0],
 );
 const latestDate = computed(() => latestObservation.value?.observed_at ?? '--');
-const latestBatchId = computed(() => latestObservation.value?.batch_id ?? summary.value?.batch_ids[0] ?? '--');
-const latestDataSource = computed(() => sourceLabel(latestObservation.value?.data_source_id));
 
+/** 身份栏只放地块本身的信息；批次与来源见下方"观测批次记录"。 */
 const summaryFacts = computed(() => [
   { label: '地块面积', value: plotArea.value },
-  { label: '当前生育期', value: summary.value?.current_stage_name ?? '--' },
   { label: '水稻品种', value: riceVariety.value },
-  { label: '最近观测', value: latestDate.value },
-  { label: '数据来源', value: latestDataSource.value },
-  { label: '观测批次', value: latestBatchId.value },
+  { label: '插秧日期', value: transplantDate.value },
+  { label: '当前生育期', value: summary.value?.current_stage_name ?? '--' },
+  { label: '监测设备', value: (summary.value?.plot.device_ids ?? []).map(deviceLabel).join('、') || '--' },
+  { label: '数据截至', value: asOfDate.value || latestDate.value },
 ]);
 
-const plotOverallStatus = computed(() => {
-  const counts = summary.value?.quality_counts ?? {};
-  if (counts.error || counts.critical) return 'critical';
-  if (counts.outlier || counts.drift || counts.abnormal) return 'warning';
-  if (counts.missing) return 'missing';
-  return 'normal';
-});
+/** 地块总体状态看"当天仍在触发的提醒"，不看读数质量（读数质量正常不等于田块没问题）。 */
+const dayReminders = computed(() => remindersActiveOn(plotReminders.value, asOfDate.value || latestDate.value));
+const dayReminderLevel = computed(() => worstReminderLevel(dayReminders.value));
+const dayReminderMeta = computed(() => reminderMeta(dayReminderLevel.value));
 
 const metricSnapshots = computed<MetricSnap[]>(() => {
   const observations = summary.value?.latest_observations ?? [];
@@ -400,49 +413,49 @@ const metricSnapshots = computed<MetricSnap[]>(() => {
     const currentObservedAt = obs?.observed_at ?? points[points.length - 1]?.observed_at;
     const lastIdx = currentObservedAt ? points.findIndex((p) => p.observed_at === currentObservedAt) : -1;
     const prevPoint = lastIdx > 0 ? points[lastIdx - 1] : undefined;
-
-    let direction: 'up' | 'down' | 'flat' = 'flat';
-    let changeText = obs ? '持平' : '暂无数据';
-    let changeClass = 'change--flat';
-
-    if (obs && prevPoint && typeof obs.value === 'number' && typeof prevPoint.value === 'number') {
-      const diff = obs.value - prevPoint.value;
-      if (Math.abs(diff) > 0.01) {
-        direction = diff > 0 ? 'up' : 'down';
-        const pct = prevPoint.value !== 0 ? Math.abs((diff / prevPoint.value) * 100).toFixed(1) : '--';
-        changeText = `${direction === 'up' ? '+' : '-'}${pct}%`;
-        changeClass = direction === 'up' ? 'change--up' : 'change--down';
-      }
-    }
+    const unit = obs?.unit ?? metricDef?.unit ?? '';
+    const digits = metricCode === 'ph' || metricCode === 'crop_growth' ? 2 : 1;
 
     return {
       metric_code: metricCode,
       metric_name: metricDisplayNames[metricCode] ?? obs?.metric_name ?? metricDef?.metric_name ?? metricCode,
       value: obs?.value ?? null,
-      unit: obs?.unit ?? metricDef?.unit ?? '',
+      unit,
       quality_flag: obs?.quality_flag ?? 'empty',
-      level: mapQualityToStatus(obs?.quality_flag ?? 'empty'),
-      direction,
-      changeText,
-      changeClass,
+      group: snapshotGroup(metricDef?.frequency),
+      observedAt: currentObservedAt ? currentObservedAt.slice(5) : '--',
+      // 单位已在数值旁显示，差值里不再重复，避免窄卡片折行。
+      change: snapshotChange(toNumber(obs?.value ?? null), toNumber(prevPoint?.value ?? null), '', digits),
     };
   });
 });
 
+const snapshotGroups = computed(() =>
+  SNAPSHOT_GROUPS
+    .map((group) => ({ ...group, items: metricSnapshots.value.filter((item) => item.group === group.key) }))
+    .filter((group) => group.items.length),
+);
+
+/** 右侧"其他指标"可选项：水位已有主图，不再重复。 */
 const trendMetricOptions = computed(() =>
-  metricSnapshots.value.map((item) => ({
-    label: `${item.metric_name}${item.unit ? ` (${item.unit})` : ''}`,
-    value: item.metric_code,
-  })),
+  metricSnapshots.value
+    .filter((item) => item.metric_code !== 'water_level')
+    .map((item) => ({
+      label: `${item.metric_name}${item.unit ? ` (${item.unit})` : ''}`,
+      value: item.metric_code,
+    })),
 );
 
 const activeSeries = computed<MetricSeries | undefined>(() =>
   series.value?.series.find((s) => s.metric_code === selectedTrendMetric.value),
 );
+const waterSeries = computed<MetricSeries | undefined>(() =>
+  series.value?.series.find((s) => s.metric_code === 'water_level'),
+);
 
-/** 趋势截至回放日期（未回放时截至最新观测），与驾驶舱、地图页口径一致。 */
-const trendPoints = computed(() => {
-  const sorted = [...(activeSeries.value?.points ?? [])].sort((a, b) => a.observed_at.localeCompare(b.observed_at));
+/** 截至回放日期（未回放时截至最新观测）并按时间范围截取，与驾驶舱、地图页口径一致。 */
+function pointsInRange(target: MetricSeries | undefined) {
+  const sorted = [...(target?.points ?? [])].sort((a, b) => a.observed_at.localeCompare(b.observed_at));
   const points = asOfDate.value ? sorted.filter((p) => p.observed_at <= asOfDate.value) : sorted;
   if (trendRange.value === 'all') return points;
   const days = parseInt(trendRange.value, 10);
@@ -452,11 +465,17 @@ const trendPoints = computed(() => {
   cutoff.setUTCDate(cutoff.getUTCDate() - days + 1);
   const cutoffStr = cutoff.toISOString().slice(0, 10);
   return points.filter((p) => p.observed_at >= cutoffStr);
-});
+}
 
-const trendOption = computed<EChartsOption>(() => (activeSeries.value?.target_band?.length
-  ? buildWaterManagementOption({ ...activeSeries.value, points: trendPoints.value }, plotEvents.value, asOfDate.value)
-  : trendLineOption.value));
+const trendPoints = computed(() => pointsInRange(activeSeries.value));
+const waterPoints = computed(() => pointsInRange(waterSeries.value));
+const waterOption = computed<EChartsOption>(() =>
+  buildWaterManagementOption(
+    waterSeries.value ? { ...waterSeries.value, points: waterPoints.value } : undefined,
+    plotEvents.value,
+    asOfDate.value,
+  ),
+);
 
 const growthOption = computed(() => buildGrowthProgressOption(growth.value, asOfDate.value));
 const reportFileName = computed(() =>
@@ -630,7 +649,8 @@ async function loadPlot() {
     growth.value = growthData;
     plotReminders.value = reminderData.items;
     plotEvents.value = eventData.items;
-    const nextMetric = seriesData.series.find((item) => item.metric_code === 'water_level') ?? seriesData.series[0];
+    const nextMetric = seriesData.series.find((item) => item.metric_code === 'air_temperature')
+      ?? seriesData.series.find((item) => item.metric_code !== 'water_level');
     if (!selectedTrendMetric.value && nextMetric) {
       selectedTrendMetric.value = nextMetric.metric_code;
     }
@@ -665,11 +685,19 @@ function toNumber(value: number | string | null): number | null {
   return null;
 }
 
+const SOURCE_LABELS: Array<[string, string]> = [
+  ['field-node', '模拟田间节点'],
+  ['weather', '模拟气象站'],
+  ['survey', '模拟田间调查'],
+  ['lab', '模拟土壤化验'],
+  ['derived', '派生计算'],
+];
+
 function sourceLabel(value?: string | null) {
   if (!value) return '--';
+  const matched = SOURCE_LABELS.find(([key]) => value.includes(key));
+  if (matched) return matched[1];
   if (value.includes('mock') || value.includes('simulated') || value.includes('demo')) return '模拟数据';
-  if (value.includes('derived')) return '派生计算';
-  if (value.includes('generated')) return '程序生成';
   return value;
 }
 
@@ -782,7 +810,7 @@ function calculatePolygonAreaMu(plot: Plot) {
 
 .plot-summary__facts {
   display: grid;
-  grid-template-columns: repeat(5, minmax(108px, 1fr));
+  grid-template-columns: repeat(6, minmax(96px, 1fr));
   min-width: 0;
 }
 
@@ -803,7 +831,7 @@ function calculatePolygonAreaMu(plot: Plot) {
   display: -webkit-box;
   margin-top: 8px;
   color: var(--rf-text);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   line-height: 1.25;
   overflow: hidden;
@@ -816,104 +844,95 @@ function calculatePolygonAreaMu(plot: Plot) {
   justify-self: end;
 }
 
-.plot-body {
+.plot-summary__alert {
+  padding: 2px 8px;
+  border: 1px solid;
+  border-radius: var(--rf-radius-tag);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.plot-summary__calm {
+  color: var(--rf-text-soft);
+  font-size: 12px;
+}
+
+/* 水分管理为主图（约 2/3 宽），右侧为可切换的其他指标。 */
+.plot-water-row {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) minmax(300px, 0.6fr);
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
   gap: 16px;
 }
 
-.plot-info {
-  padding: 18px 16px;
+.plot-water {
+  min-width: 0;
+  padding: 18px 16px 12px;
 }
 
-.plot-info h3 {
-  margin-bottom: 14px;
+.plot-water .plot-trend__header {
+  align-items: flex-start;
 }
 
-.info-list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
+.plot-water .plot-trend__range {
+  flex-shrink: 0;
+  margin-bottom: 0;
 }
 
-.info-list div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  border-bottom: 1px solid var(--rf-border-soft);
-  padding-bottom: 8px;
-}
-
-.info-list div:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.info-list dt {
-  color: var(--rf-text-muted);
-  font-size: 12px;
+.plot-water .plot-trend__range :deep(button) {
   white-space: nowrap;
 }
 
-.info-list dd {
-  margin: 0;
-  color: var(--rf-text);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: right;
-  overflow-wrap: anywhere;
+.plot-metrics {
+  min-width: 0;
+  padding: 18px 20px;
 }
 
-.plot-notes {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--rf-border-soft);
+.plot-metrics__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
 }
 
-.plot-notes h4 {
+.metric-groups {
+  display: grid;
+  gap: 14px;
+}
+
+.metric-group h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   margin: 0 0 8px;
   color: var(--rf-text);
   font-size: 13px;
   font-weight: 700;
 }
 
-.plot-notes p {
-  margin: 0;
-  color: var(--rf-text-muted);
+.metric-group h4 small {
+  color: var(--rf-text-soft);
   font-size: 12px;
-  line-height: 1.6;
-}
-
-.plot-metrics {
-  min-width: 0;
-}
-
-.plot-metrics__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  font-weight: 400;
 }
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
 }
 
+/* 指标卡去掉阴影和彩色边，只有读数异常时才加左侧色条。 */
 .metric-snap {
   border: 1px solid var(--rf-border-soft);
   border-radius: var(--rf-radius-lg);
   background: var(--rf-surface);
-  box-shadow: var(--rf-shadow-soft);
-  padding: 14px 16px;
-  transition: border-color 0.15s ease;
+  padding: 10px 12px;
 }
 
-.metric-snap:hover {
-  border-color: var(--rf-border);
+.metric-snap--flagged {
+  border-left: 3px solid var(--rf-status-warning);
 }
 
 .metric-snap header {
@@ -921,7 +940,8 @@ function calculatePolygonAreaMu(plot: Plot) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  min-height: 22px;
+  margin-bottom: 4px;
 }
 
 .metric-snap__name {
@@ -934,13 +954,14 @@ function calculatePolygonAreaMu(plot: Plot) {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .metric-snap__value strong {
   color: var(--rf-text);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
 
@@ -951,44 +972,11 @@ function calculatePolygonAreaMu(plot: Plot) {
 
 .metric-snap__change {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.change--up {
-  color: var(--rf-status-normal);
-}
-
-.change--down {
-  color: var(--rf-status-critical);
-}
-
-.change--flat {
+  justify-content: space-between;
+  gap: 6px;
   color: var(--rf-text-soft);
+  font-size: 12px;
 }
-
-.metric-snap--normal {
-  border-left: 3px solid var(--rf-status-normal);
-}
-
-.metric-snap--watch {
-  border-left: 3px solid var(--rf-status-watch);
-}
-
-.metric-snap--warning {
-  border-left: 3px solid var(--rf-status-warning);
-}
-
-.metric-snap--critical {
-  border-left: 3px solid var(--rf-status-critical);
-}
-
-.metric-snap--empty {
-  border-left: 3px solid var(--rf-status-empty);
-}
-
 .plot-trend {
   padding: 18px 16px;
 }
@@ -1219,12 +1207,13 @@ function calculatePolygonAreaMu(plot: Plot) {
 
 @media (max-width: 1180px) {
   .plot-summary,
-  .plot-body {
+  .plot-water-row {
     grid-template-columns: 1fr;
   }
 
   .plot-summary__facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 12px;
   }
 
   .plot-summary__fact {
@@ -1246,63 +1235,61 @@ function calculatePolygonAreaMu(plot: Plot) {
 
 @media (max-width: 920px) {
   .plot-summary__facts {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* 打印版式（A4 横向）：身份栏 → 生育进度 → 基础信息 + 指标快照 → 整宽趋势图 → 提醒、农事、批次。 */
+/* 打印版式（A4 横向）：身份栏 → 生育进度 → 水位主图 + 其他指标 → 指标快照 → 提醒、农事、批次。 */
 html.rf-print .plot-summary {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
 html.rf-print .plot-summary__facts {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  row-gap: 10px;
-}
-
-/* 指标快照在打印时压缩为 6 列小卡片，让趋势图能和它排在同一页。 */
-html.rf-print .metric-grid {
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
 }
 
-html.rf-print .metric-snap {
-  padding: 8px 10px;
-  box-shadow: none;
+html.rf-print .plot-summary__fact {
+  border-top: 0;
+  border-left: 1px solid var(--rf-border-soft);
+  padding: 0 10px;
 }
 
-html.rf-print .metric-snap__value strong {
-  font-size: 18px;
+html.rf-print .plot-water-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+  break-inside: avoid;
+}
+
+html.rf-print .plot-water-row :deep(.echart-view) {
+  height: 230px !important;
 }
 
 html.rf-print .plot-trend__header h3 {
   white-space: nowrap;
 }
 
-/* 趋势图打印时压低，与指标快照排在同一页。 */
-html.rf-print .plot-trend :deep(.echart-view) {
-  height: 200px !important;
+/* 指标快照在打印时压缩为 6 列。 */
+html.rf-print .metric-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+html.rf-print .metric-snap {
+  padding: 6px 8px;
+}
+
+html.rf-print .metric-snap__value strong {
+  font-size: 16px;
 }
 
 html.rf-print .plot-history__list,
 html.rf-print .plot-events {
   max-height: none;
   overflow: visible;
-}
-
-html.rf-print .plot-summary__fact {
-  border-top: 0;
-  padding: 0 12px;
-}
-
-html.rf-print .plot-body {
-  grid-template-columns: 190px minmax(0, 1fr);
-  gap: 10px;
-}
-
-html.rf-print .plot-trend {
-  grid-column: 1 / -1;
-  break-inside: avoid;
 }
 
 html.rf-print .plot-bottom-grid {
@@ -1321,5 +1308,4 @@ html.rf-print .plot-metrics,
 html.rf-print .warnings-panel,
 html.rf-print .plot-note-panel {
   break-inside: avoid;
-}
-</style>
+}</style>

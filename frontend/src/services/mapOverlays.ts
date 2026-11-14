@@ -1,4 +1,4 @@
-/** 地图叠加层的纯函数：按相机计算的比例尺。 */
+/** 地图叠加层的纯函数：按相机计算的比例尺、按地块坐标计算取景范围。 */
 
 export interface ScaleBarSpec {
   width: number;
@@ -27,4 +27,22 @@ export function niceScaleBar(metersPerPixel: number, maxWidth = 110): ScaleBarSp
   const width = Math.round(meters / metersPerPixel);
   const label = meters >= 1000 ? `${meters / 1000} km` : `${meters} m`;
   return { width, meters, label };
+}
+
+/**
+ * 从 GeoJSON 要素里取出全部经纬度点（支持 Polygon / MultiPolygon 等任意嵌套），
+ * 供地图直接按坐标算包围球取景，不必等数据源渲染就绪。
+ */
+export function collectLonLatPoints(features: Array<{ geometry?: { coordinates?: unknown } | null }>): Array<[number, number]> {
+  const points: Array<[number, number]> = [];
+  const visit = (node: unknown) => {
+    if (!Array.isArray(node)) return;
+    if (node.length >= 2 && typeof node[0] === 'number' && typeof node[1] === 'number') {
+      if (Number.isFinite(node[0]) && Number.isFinite(node[1])) points.push([node[0], node[1]]);
+      return;
+    }
+    node.forEach(visit);
+  };
+  features.forEach((feature) => visit(feature.geometry?.coordinates));
+  return points;
 }

@@ -80,6 +80,7 @@ import {
   Plus as PlusOutlined,
 } from 'lucide-vue-next';
 import {
+  BoundingSphere,
   Cartographic,
   Cartesian2,
   Cartesian3,
@@ -87,6 +88,7 @@ import {
   ColorMaterialProperty,
   ConstantProperty,
   GeoJsonDataSource,
+  HeadingPitchRange,
   HorizontalOrigin,
   Ion,
   IonWorldImageryStyle,
@@ -112,7 +114,7 @@ import {
   type MapFeatureCollection,
   type MapFeatureProperties,
 } from '@/services/mapAnalysis';
-import { niceScaleBar, type ScaleBarSpec } from '@/services/mapOverlays';
+import { collectLonLatPoints, niceScaleBar, type ScaleBarSpec } from '@/services/mapOverlays';
 import type { Device, MapLegend } from '@/types/api';
 import { reminderMeta } from '@/utils/status';
 
@@ -400,6 +402,8 @@ async function renderGeoJson() {
     return;
   }
 
+  frameFeatures();
+
   try {
     const nextDataSource = await GeoJsonDataSource.load(props.featureCollection, {
       clampToGround: false,
@@ -414,7 +418,6 @@ async function renderGeoJson() {
     applyEntityStyles();
     renderMapOverlays();
     renderDevices();
-    await zoomToDataSource(nextDataSource);
     updateScaleBar();
   } catch {
     imageryError.value = '地块图层加载失败，请检查 /api/map/layers 返回的 GeoJSON 结构。';
@@ -776,9 +779,7 @@ function pointInRing(point: [number, number], ring: Array<[number, number]>) {
 }
 
 function zoomHome() {
-  if (dataSource.value) {
-    void zoomToDataSource(dataSource.value);
-  }
+  frameFeatures(true);
 }
 
 function scheduleViewerResize() {
@@ -795,19 +796,35 @@ function scheduleViewerResize() {
   });
 }
 
-async function zoomToDataSource(nextDataSource: GeoJsonDataSource) {
+let framedExtentKey = '';
+
+/**
+ * 直接按地块坐标算包围球并同步设置相机（斜视 45°），不依赖数据源渲染就绪，
+ * 避免窄容器或图层快速刷新时停在远景、地块挤成一团。
+ * 范围不变时（如回放换日期）不重新取景，保留用户拖动后的视角；force 用于"回到默认视角"。
+ */
+function frameFeatures(force = false) {
   const currentViewer = viewer.value;
-  if (!currentViewer || currentViewer.isDestroyed()) {
-    return;
-  }
+  if (!currentViewer || currentViewer.isDestroyed()) return;
+  const points = collectLonLatPoints(props.featureCollection.features);
+  if (!points.length) return;
+  const extentKey = points.length + ':' + [
+    Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1])),
+    Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1])),
+  ].map((value) => value.toFixed(5)).join(',');
+  if (!force && extentKey === framedExtentKey) return;
+  framedExtentKey = extentKey;
 
-  await currentViewer.zoomTo(nextDataSource);
-  if (!props.tightView) {
-    return;
+  const sphere = BoundingSphere.fromPoints(points.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat)));
+  currentViewer.camera.flyToBoundingSphere(sphere, {
+    duration: force ? 0.6 : 0,
+    // 距离取包围球半径的 2.4 倍，给左下图例和右下比例尺留出边距。
+    offset: new HeadingPitchRange(0, CesiumMath.toRadians(-50), sphere.radius * 2.4),
+  });
+  if (props.tightView && !force) {
+    const height = currentViewer.camera.positionCartographic.height;
+    currentViewer.camera.zoomIn(Math.max(height * 0.56, 1));
   }
-
-  const height = currentViewer.camera.positionCartographic.height;
-  currentViewer.camera.zoomIn(Math.max(height * 0.56, 1));
 }
 
 function locateSelectedPlot() {

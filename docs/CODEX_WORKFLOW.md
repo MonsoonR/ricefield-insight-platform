@@ -73,6 +73,7 @@ npm --prefix frontend run test:map-overlays
 npm --prefix frontend run test:playback
 npm --prefix frontend run test:overview-charts
 npm --prefix frontend run test:plot-profile-charts
+npm --prefix frontend run test:plot-profile-view
 npm --prefix frontend run test:compare-view
 npm --prefix frontend run test:reminder-view
 npm --prefix frontend run test:report-export

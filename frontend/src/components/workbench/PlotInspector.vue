@@ -6,7 +6,12 @@
           <p class="inspector__region">{{ feature.region }}</p>
           <h3>{{ feature.plot_code }}</h3>
         </div>
-        <span v-if="feature.stage_name" class="inspector__stage">{{ feature.stage_name }}</span>
+        <div class="inspector__head-side">
+          <span v-if="feature.stage_name" class="inspector__stage">{{ feature.stage_name }}</span>
+          <button type="button" class="inspector__link no-print" @click="emit('open-profile', feature.plot_id ?? '')">
+            地块画像 <ArrowUpRight :size="13" />
+          </button>
+        </div>
       </header>
 
       <div class="inspector__water">
@@ -17,7 +22,7 @@
         <span v-if="band" class="inspector__band" :class="`is-${waterStatus.tone}`">
           目标 {{ band.min }} ~ {{ band.max }} cm（{{ band.target_name }}）· {{ waterStatus.text }}
         </span>
-        <EChartView v-if="waterSeries?.points.length" :option="sparkline" :height="74" />
+        <EChartView v-if="waterSeries?.points.length" :option="sparkline" :height="58" />
       </div>
 
       <dl class="inspector__grid">
@@ -34,18 +39,22 @@
         </div>
         <p v-if="!reminders.length" class="inspector__empty">该地块当日没有未解除的提醒。</p>
         <ReminderCard
-          v-for="item in reminders.slice(0, 3)"
+          v-for="item in reminders.slice(0, maxReminders)"
           :key="item.reminder_id"
           :reminder="item"
           compact
           @select="emit('select-reminder', $event)"
         />
+        <button
+          v-if="reminders.length > maxReminders"
+          type="button"
+          class="inspector__more"
+          @click="emit('select-reminder', reminders[maxReminders])"
+        >
+          另有 {{ reminders.length - maxReminders }} 条，在预警提醒页查看
+        </button>
       </div>
 
-      <button type="button" class="inspector__action no-print" @click="emit('open-profile', feature.plot_id ?? '')">
-        查看地块画像
-        <ArrowUpRight :size="14" />
-      </button>
       <p class="inspector__source">数据来源：模拟田间节点 / 模拟气象站（Mock，非真实采集）</p>
     </template>
     <p v-else class="inspector__empty">在地图或左侧列表中选择地块。</p>
@@ -62,13 +71,20 @@ import type { MapFeatureProperties } from '@/services/mapAnalysis';
 import { buildWaterLevelOption } from '@/services/overviewCharts';
 import type { MetricSeries, PlotSummaryResponse, Reminder } from '@/types/api';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   feature?: MapFeatureProperties;
   summary?: PlotSummaryResponse;
   waterSeries?: MetricSeries;
   reminders: Reminder[];
   currentDate: string;
-}>();
+  /** 最多直接列出几条提醒，其余给出条数与入口。 */
+  maxReminders?: number;
+}>(), {
+  feature: undefined,
+  summary: undefined,
+  waterSeries: undefined,
+  maxReminders: 3,
+});
 
 const emit = defineEmits<{
   'open-profile': [plotId: string];
@@ -189,9 +205,19 @@ const facts = computed(() => [
 
 .inspector__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 10px;
   margin: 0;
+}
+
+.inspector__more {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--rf-primary);
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
 }
 
 .inspector__grid div {
@@ -234,19 +260,27 @@ const facts = computed(() => [
   font-size: 12px;
 }
 
-.inspector__action {
+.inspector__head-side {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.inspector__link {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 8px;
-  border: 1px solid var(--rf-primary);
-  border-radius: var(--rf-radius);
-  background: var(--rf-surface);
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--rf-primary);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 650;
+}
+
+.inspector__link:hover {
+  text-decoration: underline;
 }
 
 .inspector__source {

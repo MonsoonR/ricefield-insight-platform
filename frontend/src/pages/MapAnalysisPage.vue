@@ -80,111 +80,63 @@
         />
       </TwinMapPanel>
 
-      <InspectorPanel
-        class="map-inspector"
-        title="地块详情"
-        :description="selectedPlotId ? '已选择地块' : '点击地图地块查看详情'"
-      >
-        <template #actions>
-          <StatusBadge :status="selectedProperties?.quality_flag || selectedProperties?.status || 'no_data'" />
-        </template>
-
-        <div v-if="!selectedProperties" class="grid min-h-32 place-items-center rounded-md border border-dashed border-[var(--rf-border-soft)] text-sm text-[var(--rf-text-muted)]">
-          {{ loading ? '正在更新地图数据…' : '尚未选择地块' }}
+      <!-- 与驾驶舱共用同一个地块详情组件（U06）。 -->
+      <aside class="map-inspector panel">
+        <div v-if="!selectedProperties" class="map-inspector__empty">
+          {{ loading ? '正在更新地图数据…' : '在地图上点击地块查看详情' }}
         </div>
-        <template v-else>
-          <div class="flex items-center justify-between gap-3 border-b border-[var(--rf-border-soft)] pb-4">
-            <strong class="text-2xl font-semibold">{{ selectedProperties?.plot_code || selectedPlotId }}</strong>
-            <span class="text-sm text-[var(--rf-text-muted)]">{{ selectedProperties?.region || summary?.plot.region || '--' }}</span>
-          </div>
-          <dl class="mt-4 grid gap-3">
-            <div class="map-inspector-row">
-              <dt>当前指标</dt>
-              <dd class="m-0 text-right text-sm font-medium">{{ currentMetricName }}</dd>
-            </div>
-            <div class="map-inspector-row">
-              <dt>当前值</dt>
-              <dd class="m-0 text-right">
-                <MetricValue label="指标值" :value="selectedProperties?.value" :unit="selectedProperties?.unit" />
-              </dd>
-            </div>
-            <div class="map-inspector-row">
-              <dt>观测日期</dt>
-              <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.observed_at || filters.observedAt || '--' }}</dd>
-            </div>
-            <div class="map-inspector-row">
-              <dt>生育期</dt>
-              <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.stage_name || summary?.current_stage_name || '--' }}</dd>
-            </div>
-            <div class="map-inspector-row">
-              <dt>地块提醒</dt>
-              <dd class="m-0 text-right text-sm font-medium">
-                {{ selectedProperties?.open_reminder_count ? `${selectedProperties.open_reminder_count} 条（${levelLabel(selectedProperties.max_reminder_level)}）` : '无' }}
-              </dd>
-            </div>
-            <div class="map-inspector-row">
-              <dt>日内范围</dt>
-              <dd class="m-0 text-right text-sm font-medium">
-                {{ selectedProperties?.value_min != null ? `${selectedProperties.value_min} ~ ${selectedProperties.value_max} ${selectedProperties.unit ?? ''}` : '--' }}
-              </dd>
-            </div>
-            <div class="map-inspector-row">
-              <dt>观测批次</dt>
-              <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.batch_id || '--' }}</dd>
-            </div>
-            <div class="map-inspector-row">
-              <dt>数据来源</dt>
-              <dd class="m-0 text-right text-sm font-medium">{{ selectedProperties?.data_source_id || '--' }}</dd>
-            </div>
-          </dl>
-          <Button class="mt-4 w-full" @click="router.push(plotDetailRoute)">查看地块画像</Button>
-        </template>
-      </InspectorPanel>
+        <PlotInspector
+          v-else
+          :feature="selectedProperties"
+          :summary="summary"
+          :water-series="waterSeries"
+          :reminders="plotReminders"
+          :current-date="filters.observedAt ?? ''"
+          @open-profile="router.push(plotDetailRoute)"
+          @select-reminder="router.push('/warnings')"
+        />
+      </aside>
     </section>
 
     <div v-if="imageryError" class="placeholder-banner">{{ imageryError }}</div>
 
+    <!-- 下方：选中地块的着色指标趋势 + 设备状态（U07，取代旧的筛选摘要与关键指标表）。 -->
     <section class="map-analysis-dock">
-      <ChartCard title="当前地块趋势" :loading="loading || seriesLoading" :empty="!selectedSeriesPoints.length" empty-text="选择地块后显示趋势">
-        <EChartView :option="plotTrendOption" :height="220" />
+      <ChartCard
+        :title="`${selectedProperties?.plot_code ?? ''} ${currentMetricName} · 全季趋势`"
+        :description="activeSeries?.target_band?.length ? '浅蓝带为生育期目标水位，竖线为当前日期。' : '竖线为当前日期；指标详情见地块画像。'"
+        :loading="loading || seriesLoading"
+        :empty="!selectedSeriesPoints.length"
+        empty-text="选择地块后显示趋势"
+      >
+        <EChartView
+          :option="plotTrendOption"
+          :height="240"
+          :save-name="`${selectedProperties?.plot_code ?? ''}_${currentMetricName}_${filters.observedAt ?? ''}`"
+        />
       </ChartCard>
 
-      <DataPanel title="当前筛选摘要">
-        <div class="grid grid-cols-2 gap-3">
-          <MetricValue label="地块数量" :value="filteredFeatureCollection.features.length" />
-          <MetricValue label="有效数据占比" :value="validRate" unit="%" />
-          <MetricValue label="区域" :value="regionLabel" />
-          <MetricValue label="日期" :value="filters.observedAt || '最新'" />
-        </div>
-      </DataPanel>
+      <section class="map-devices panel">
+        <header class="map-devices__head">
+          <h3 class="section-title">设备状态</h3>
+          <span>{{ onlineDevices }}/{{ devices.length }} 在线 · {{ filters.observedAt ?? '--' }}</span>
+        </header>
+        <ul class="map-devices__list">
+          <li
+            v-for="device in sortedDevices"
+            :key="device.device_id"
+            :class="{ 'is-selected': device.plot_id && device.plot_id === selectedPlotId, 'is-offline': device.status !== 'online' }"
+          >
+            <i class="map-devices__dot" />
+            <strong>{{ device.device_code }}</strong>
+            <span>{{ device.device_type === 'weather_station' ? '气象站' : '田间节点' }}</span>
+            <span class="map-devices__status">{{ device.status === 'online' ? '在线' : device.status === 'fault' ? '故障' : '离线' }}</span>
+            <span class="map-devices__battery">{{ device.battery_pct != null ? `电量 ${device.battery_pct}%` : '市电' }}</span>
+          </li>
+        </ul>
+        <p class="map-devices__note">模拟设备（Mock）。选中地块的节点排在最前并高亮。</p>
+      </section>
     </section>
-
-    <DataPanel class="map-table-dock" title="关键指标表 · 截至所选日期" description="各指标截至所选日期的最近一次观测（按日聚合），含批次、来源和质量状态。">
-      <div v-if="seriesLoading" class="py-8 text-center text-sm text-muted-foreground">正在加载关键指标...</div>
-      <div v-else-if="!summaryRows.length" class="py-8 text-center text-sm text-muted-foreground">选择地块后查看关键指标</div>
-      <Table v-else>
-        <TableHeader>
-          <TableRow>
-            <TableHead>指标</TableHead>
-            <TableHead>最新值</TableHead>
-            <TableHead>观测日期</TableHead>
-            <TableHead>质量状态</TableHead>
-            <TableHead>观测批次</TableHead>
-            <TableHead>数据来源</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="row in summaryRows" :key="row.id">
-            <TableCell>{{ row.metric_name }}</TableCell>
-            <TableCell>{{ formatMetricCell(row.value, row.unit) }}</TableCell>
-            <TableCell>{{ row.observed_at }}</TableCell>
-            <TableCell><StatusBadge :status="row.quality_flag" /></TableCell>
-            <TableCell>{{ row.batch_id }}</TableCell>
-            <TableCell>{{ row.data_source_id }}</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-    </DataPanel>
   </div>
 </template>
 
@@ -203,6 +155,7 @@ import {
   getApiErrorMessage,
 } from '@/api';
 import { Button } from '@/components/ui/button';
+import PlotInspector from '@/components/workbench/PlotInspector.vue';
 import {
   Select,
   SelectContent,
@@ -212,14 +165,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
   CesiumMapPanel,
   ChartCard,
   EChartView,
@@ -227,13 +172,9 @@ import {
 } from '@/components/base';
 import {
   CommandBar,
-  DataPanel,
-  InspectorPanel,
-  MetricValue,
-  StatusBadge,
   TwinMapPanel,
 } from '@/components/workbench';
-import { fetchDevices } from '@/api/twin';
+import { fetchDevices, fetchReminders } from '@/api/twin';
 import { findFeatureByPlotId } from '@/services/mapAnalysis';
 import { buildWaterLevelOption } from '@/services/overviewCharts';
 import { usePlaybackStore } from '@/stores/playback';
@@ -247,6 +188,7 @@ import type {
   PlotSeriesResponse,
   PlotSummaryResponse,
   RegionCode,
+  Reminder,
 } from '@/types/api';
 
 const emptyCollection: MapFeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -264,6 +206,9 @@ const selectedPlotId = ref('');
 const selectedProperties = ref<MapFeatureProperties>();
 const summary = ref<PlotSummaryResponse>();
 const series = ref<PlotSeriesResponse>();
+/** 地块详情需要的水位序列（含目标带）与当日提醒；着色指标不是水位时单独请求水位。 */
+const waterSeries = ref<MetricSeries>();
+const plotReminders = ref<Reminder[]>([]);
 const plotKeyword = ref('');
 const devices = ref<Device[]>([]);
 const mapLegend = ref<MapLegend | null>(null);
@@ -293,7 +238,12 @@ const metricOptions = computed(() =>
 );
 const currentMetric = computed(() => metrics.value.find((item) => item.metric_code === filters.metricCode));
 const currentMetricName = computed(() => currentMetric.value?.metric_name ?? '指标');
-const regionLabel = computed(() => ({ all: '全部区域', east: '试验一区', west: '试验二区' }[filters.region]));
+const onlineDevices = computed(() => devices.value.filter((device) => device.status === 'online').length);
+/** 选中地块的节点排最前，其余按离线优先、编号排序，方便一眼看到异常设备。 */
+const sortedDevices = computed(() => [...devices.value].sort((a, b) => {
+  const rank = (device: Device) => (device.plot_id && device.plot_id === selectedPlotId.value ? 0 : device.status !== 'online' ? 1 : 2);
+  return rank(a) - rank(b) || a.device_code.localeCompare(b.device_code);
+}));
 const routePlotId = computed(() => {
   const value = route.query.plotId;
   const plotId = Array.isArray(value) ? value[0] : value;
@@ -325,17 +275,6 @@ const activeSeries = computed<MetricSeries | undefined>(() =>
 const selectedSeriesPoints = computed(() =>
   [...(activeSeries.value?.points ?? [])].sort((a, b) => a.observed_at.localeCompare(b.observed_at)),
 );
-const validRate = computed(() => {
-  const features = filteredFeatureCollection.value.features;
-  if (!features.length) {
-    return 0;
-  }
-  const valid = features.filter((feature) =>
-    !feature.properties.quality_flag || feature.properties.quality_flag === 'normal',
-  ).length;
-  return Math.round((valid / features.length) * 1000) / 10;
-});
-
 const plotTrendOption = computed<EChartsOption>(() => (activeSeries.value?.target_band?.length
   ? buildWaterLevelOption({ ...activeSeries.value, points: selectedSeriesPoints.value }, filters.observedAt)
   : plotTrendLineOption.value));
@@ -362,13 +301,6 @@ const plotTrendLineOption = computed<EChartsOption>(() => ({
     } : undefined,
   }],
 }));
-
-const summaryRows = computed(() =>
-  (summary.value?.latest_observations ?? []).map((item) => ({
-    ...item,
-    id: `${item.metric_code}-${item.observed_at}`,
-  })),
-);
 
 onMounted(() => {
   void initialize();
@@ -543,13 +475,19 @@ async function loadSelectedPlot() {
   error.value = '';
   seriesLoading.value = true;
   try {
-    const [summaryData, seriesData] = await Promise.all([
-      fetchPlotSummary(selectedPlotId.value, filters.observedAt),
-      fetchPlotSeries({ plotId: selectedPlotId.value, metricCode: filters.metricCode }),
+    const plotId = selectedPlotId.value;
+    const needWater = filters.metricCode !== 'water_level';
+    const [summaryData, seriesData, waterData, reminderData] = await Promise.all([
+      fetchPlotSummary(plotId, filters.observedAt),
+      fetchPlotSeries({ plotId, metricCode: filters.metricCode }),
+      needWater ? fetchPlotSeries({ plotId, metricCode: 'water_level' }) : Promise.resolve(undefined),
+      fetchReminders({ plotId, date: filters.observedAt }),
     ]);
     if (requestId === selectedPlotRequestId) {
       summary.value = summaryData;
       series.value = seriesData;
+      waterSeries.value = (waterData ?? seriesData).series.find((item) => item.metric_code === 'water_level');
+      plotReminders.value = reminderData.items;
     }
   } catch (currentError) {
     if (requestId === selectedPlotRequestId) {
@@ -571,10 +509,6 @@ function togglePlayback() {
   playback.toggle();
 }
 
-function levelLabel(level?: string | null) {
-  return ({ info: '提示', attention: '关注', warning: '预警', critical: '严重' } as Record<string, string>)[level ?? ''] ?? '--';
-}
-
 function selectFirstPlot() {
   const first = filteredFeatureCollection.value.features[0]?.properties;
   if (first?.plot_id) {
@@ -593,6 +527,8 @@ function resetSelectedDetails() {
   selectedPlotRequestId += 1;
   summary.value = undefined;
   series.value = undefined;
+  waterSeries.value = undefined;
+  plotReminders.value = [];
   seriesLoading.value = false;
 }
 
@@ -630,13 +566,6 @@ async function syncPlotQuery(plotId: string | undefined) {
     delete nextQuery.plotId;
   }
   await router.replace({ name: 'map-twin', query: nextQuery });
-}
-
-function formatMetricCell(value: number | string | null | undefined, unit?: string | null) {
-  if (value === null || value === undefined || value === '') {
-    return '--';
-  }
-  return `${value}${unit ? ` ${unit}` : ''}`;
 }
 </script>
 
@@ -740,33 +669,90 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
 }
 
 .map-inspector {
-  max-height: none;
+  min-width: 0;
+  padding: 14px;
   overflow: auto;
 }
 
-.map-inspector-row {
+.map-inspector__empty {
+  display: grid;
+  min-height: 160px;
+  place-items: center;
+  border: 1px dashed var(--rf-border-soft);
+  border-radius: var(--rf-radius);
+  color: var(--rf-text-muted);
+  font-size: 13px;
+}
+
+.map-devices {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+}
+
+.map-devices__head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid var(--rf-border-soft);
-  padding: 8px 0;
+  gap: 8px;
 }
 
-.map-inspector-row:last-child {
-  border-bottom: 0;
-}
-
-.map-inspector-row dt {
-  flex-shrink: 0;
+.map-devices__head span,
+.map-devices__note {
   color: var(--rf-text-muted);
   font-size: 12px;
 }
 
-.map-inspector-row dd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--rf-text);
+.map-devices__note {
+  margin: 0;
+}
+
+.map-devices__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-devices__list li {
+  display: grid;
+  grid-template-columns: 10px 64px 1fr auto 64px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--rf-radius);
+  font-size: 12px;
+}
+
+.map-devices__list li span {
+  color: var(--rf-text-muted);
+}
+
+.map-devices__list li.is-selected {
+  background: var(--rf-primary-soft);
+}
+
+.map-devices__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rf-status-normal);
+}
+
+.map-devices__list li.is-offline .map-devices__dot {
+  background: var(--rf-status-empty);
+}
+
+.map-devices__list li.is-offline .map-devices__status {
+  color: var(--rf-status-warning);
+  font-weight: 650;
+}
+
+.map-devices__battery {
+  text-align: right;
 }
 
 .map-legend {
@@ -820,14 +806,6 @@ function formatMetricCell(value: number | string | null | undefined, unit?: stri
   padding-top: 10px;
 }
 
-.map-analysis-dock :deep(.chart-card),
-.map-table-dock {
-  background: rgba(255, 255, 255, 0.70);
-}
-
-.map-table-dock :deep(table) {
-  font-size: 12px;
-}
 
 @media (max-width: 1000px) {
   .map-twin-stage,

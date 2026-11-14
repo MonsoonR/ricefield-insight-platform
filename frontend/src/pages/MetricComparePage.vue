@@ -199,7 +199,7 @@ function toggleHighlight(plotId: string) {
         <dl v-if="currentMetric">
           <div><dt>名称</dt><dd>{{ currentMetric.metric_name }}（{{ currentMetric.metric_code }}）</dd></div>
           <div><dt>单位 / 频率</dt><dd>{{ currentMetric.unit }} · {{ currentMetric.frequency }} · 日聚合 {{ currentMetric.aggregation }}</dd></div>
-          <div><dt>演示正常范围</dt><dd>{{ currentMetric.normal_range?.min }} ~ {{ currentMetric.normal_range?.max }} {{ currentMetric.unit }}</dd></div>
+          <div><dt>读数合理范围</dt><dd>{{ currentMetric.normal_range?.min }} ~ {{ currentMetric.normal_range?.max }} {{ currentMetric.unit }}（超出视为读数异常，不代表农艺上合适）</dd></div>
           <div v-if="currentMetric.stage_ranges"><dt>分阶段目标</dt><dd>水位目标随生育期变化，见地块画像水位图目标带</dd></div>
           <div><dt>说明</dt><dd>{{ currentMetric.description }}</dd></div>
         </dl>
@@ -211,7 +211,7 @@ function toggleHighlight(plotId: string) {
       <div class="compare-table__scroll">
         <table>
           <thead>
-            <tr><th>排名</th><th>地块</th><th>区域</th><th>当日值</th><th>与均值差</th><th>质量</th><th>操作</th></tr>
+            <tr><th>排名</th><th>地块</th><th>区域</th><th>当日值</th><th>与均值差</th><th>读数质量</th><th>操作</th></tr>
           </thead>
           <tbody>
             <tr
@@ -225,7 +225,7 @@ function toggleHighlight(plotId: string) {
               <td>{{ row.region }}</td>
               <td class="num">{{ formatNumber(row.numeric) }} {{ row.numeric !== null ? unit : '' }}</td>
               <td class="num" :class="{ 'is-low': (row.diff ?? 0) < 0 }">{{ row.diff === null ? '--' : (row.diff > 0 ? `+${row.diff}` : row.diff) }}</td>
-              <td><StatusTag :status="row.quality_flag" /></td>
+              <td><StatusTag :status="row.quality_flag" quiet /></td>
               <td class="compare-table__actions">
                 <button type="button" @click.stop="router.push(`/plot-detail/${encodeURIComponent(row.plot_id)}`)">画像</button>
                 <button type="button" @click.stop="router.push(buildMapTwinLocation(row.plot_id))">地图</button>

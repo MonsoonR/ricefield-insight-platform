@@ -25,12 +25,17 @@ assert.deepEqual(band.data, [4, 18]);
 // 缺失值保持断点，不补 0
 assert.deepEqual(line.data, [3.1, null]);
 // 田面参考线 + 当前日期游标
-assert.deepEqual(line.markLine.data, [{ yAxis: 0 }, { xAxis: '2025-07-22' }]);
+const pick = (items) => items.map(({ xAxis, yAxis }) => (xAxis !== undefined ? { xAxis } : { yAxis }));
+assert.deepEqual(pick(line.markLine.data), [{ yAxis: 0 }, { xAxis: '2025-07-22' }]);
+// 只有田面线带文字，当前日期竖线不显示文字（之前会被误标成"田面"）
+assert.equal(line.markLine.data[0].label.formatter, '田面 0 cm');
+assert.equal(line.markLine.data[1].label.show, false);
 
 // 紧凑模式不显示坐标轴标签与图例
 const compact = charts.buildWaterLevelOption(water, undefined, true);
 assert.equal(compact.legend, undefined);
-assert.deepEqual(compact.series[2].markLine.data, [{ yAxis: 0 }]);
+assert.deepEqual(pick(compact.series[2].markLine.data), [{ yAxis: 0 }]);
+assert.equal(compact.series[2].markLine.data[0].label.show, false);
 
 const weather = charts.buildWeatherOption([
   { metric_code: 'air_temperature', metric_name: '气温', unit: '°C', points: [{ observed_at: '2025-07-19', value: 15.4 }] },
@@ -38,6 +43,7 @@ const weather = charts.buildWeatherOption([
 ], '2025-07-19');
 assert.deepEqual(weather.series[0].data, [18]);
 assert.deepEqual(weather.series[1].data, [15.4]);
-assert.deepEqual(weather.series[1].markLine.data, [{ yAxis: 17 }, { xAxis: '2025-07-19' }]);
+assert.deepEqual(pick(weather.series[1].markLine.data), [{ yAxis: 17 }, { xAxis: '2025-07-19' }]);
+assert.equal(weather.series[1].markLine.data[1].label.show, false);
 
 console.log('overviewCharts service tests passed');
