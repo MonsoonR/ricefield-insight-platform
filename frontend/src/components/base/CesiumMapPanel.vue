@@ -7,7 +7,7 @@
       </div>
       <slot name="toolbar" />
     </header>
-    <div class="map-panel__canvas" :style="{ height: `${height}px`, minHeight: `${height}px` }">
+    <div class="map-panel__canvas" :style="canvasStyle">
       <div ref="containerRef" class="map-panel__cesium" />
       <!-- 打印时用画布快照代替 WebGL 画布（WebGL 不保留绘制缓冲，直接打印可能是空白或被拉伸）。 -->
       <img ref="snapshotRef" class="map-panel__snapshot" alt="地图快照">
@@ -128,6 +128,8 @@ const props = withDefaults(
     selectedPlotId?: string;
     /** 外部（如地块列表）悬停的地块，地图上加一圈浅色描边（改进思路 G）。 */
     hoverPlotId?: string;
+    /** 被外部浮层遮住的边距（px）：地图工具、图例、比例尺让开浮层，取景把地块放进可见区域（沉浸布局用）。 */
+    framePadding?: { top?: number; right?: number; bottom?: number; left?: number } | null;
     showBoundaries?: boolean;
     showMetricLayer?: boolean;
     showWarnings?: boolean;
@@ -144,6 +146,7 @@ const props = withDefaults(
     loading: false,
     selectedPlotId: undefined,
     hoverPlotId: undefined,
+    framePadding: null,
     showBoundaries: true,
     showMetricLayer: true,
     showWarnings: true,
@@ -211,6 +214,20 @@ const showReminderLayer = computed(() => props.showWarnings && layerState.remind
 const showRegionLayer = computed(() => props.showRegionBoundary || layerState.regions);
 
 const featureCount = computed(() => props.featureCollection.features.length);
+const padding = computed(() => ({
+  top: props.framePadding?.top ?? 0,
+  right: props.framePadding?.right ?? 0,
+  bottom: props.framePadding?.bottom ?? 0,
+  left: props.framePadding?.left ?? 0,
+}));
+const canvasStyle = computed(() => ({
+  height: `${props.height}px`,
+  minHeight: `${props.height}px`,
+  '--rf-map-pad-top': `${padding.value.top}px`,
+  '--rf-map-pad-right': `${padding.value.right}px`,
+  '--rf-map-pad-bottom': `${padding.value.bottom}px`,
+  '--rf-map-pad-left': `${padding.value.left}px`,
+}));
 const empty = computed(() => !props.loading && featureCount.value === 0);
 
 onMounted(async () => {
@@ -252,7 +269,14 @@ onMounted(async () => {
   resizeObserver.observe(containerRef.value);
   document.addEventListener('visibilitychange', handleVisibilityChange);
   unregisterPrintMode = onPrintModeChange((active) => {
-    if (active) captureSnapshot();
+    const padded = padding.value.top + padding.value.right + padding.value.bottom + padding.value.left > 0;
+    if (active) {
+      // 有浮层边距（沉浸布局）时，先按打印版式的无边距重新取景再截图。
+      if (padded) frameFeatures(true, true);
+      captureSnapshot();
+    } else if (padded) {
+      frameFeatures(true);
+    }
   });
   unregisterPrintPreparer = registerPrintPreparer(prepareSnapshot);
 
@@ -325,6 +349,27 @@ watch(
   },
 );
 
+// 布局切换（浮层边距或容器高度变化）后，等两帧让容器与画布尺寸都更新，再按新尺寸重新取景。
+let reframeFrameId = 0;
+watch(
+  () => [padding.value.top, padding.value.right, padding.value.bottom, padding.value.left, props.height],
+  (next, previous) => {
+    const paddingChanged = next.slice(0, 4).join() !== previous.slice(0, 4).join();
+    const hasPadding = next.slice(0, 4).some((value) => value > 0);
+    // 只有高度变化且没有浮层时不重新取景，保留用户拖动后的视角。
+    if (!paddingChanged && !hasPadding) return;
+    if (reframeFrameId) window.cancelAnimationFrame(reframeFrameId);
+    reframeFrameId = window.requestAnimationFrame(() => {
+      reframeFrameId = window.requestAnimationFrame(() => {
+        reframeFrameId = 0;
+        if (!viewer.value || viewer.value.isDestroyed()) return;
+        viewer.value.resize();
+        frameFeatures(true);
+      });
+    });
+  },
+);
+
 // 悬停只重画描边，不重算填充。
 watch(
   () => props.hoverPlotId,
@@ -362,6 +407,8 @@ function captureSnapshot() {
   const image = snapshotRef.value;
   if (!currentViewer || currentViewer.isDestroyed() || !image) return;
   try {
+    // 按打印版式下的容器尺寸同步调整画布，再渲染一帧。
+    currentViewer.resize();
     currentViewer.scene.render();
     image.src = currentViewer.scene.canvas.toDataURL('image/png');
   } catch {
@@ -867,7 +914,7 @@ let framedExtentKey = '';
  * 避免窄容器或图层快速刷新时停在远景、地块挤成一团。
  * 范围不变时（如回放换日期）不重新取景，保留用户拖动后的视角；force 用于"回到默认视角"。
  */
-function frameFeatures(force = false) {
+function frameFeatures(force = false, ignorePadding = false) {
   const currentViewer = viewer.value;
   if (!currentViewer || currentViewer.isDestroyed()) return;
   const points = collectLonLatPoints(props.featureCollection.features);
@@ -880,11 +927,38 @@ function frameFeatures(force = false) {
   framedExtentKey = extentKey;
 
   const sphere = BoundingSphere.fromPoints(points.map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat)));
+  // 打印时报告用分栏版式，没有浮层遮挡，按无边距取景。
+  const outer = ignorePadding ? { top: 0, right: 0, bottom: 0, left: 0 } : padding.value;
+  // 有浮层时取景再额外让出顶部指标选择（约 70 px）和底部图例（约 70 px）的位置。
+  const hasOuter = outer.top + outer.right + outer.bottom + outer.left > 0;
+  const pad = hasOuter
+    ? { top: outer.top + 70, right: outer.right, bottom: outer.bottom + 70, left: outer.left }
+    : outer;
+  const canvas = currentViewer.scene.canvas;
+  const width = canvas.clientWidth || 1;
+  const height = canvas.clientHeight || 1;
+  const padded = pad.top + pad.right + pad.bottom + pad.left > 0;
+  // 有浮层遮挡时按可见区域占比拉远镜头，保证地块整体落在浮层之间。
+  const visibleRatio = Math.min(
+    Math.max((width - pad.left - pad.right) / width, 0.3),
+    Math.max((height - pad.top - pad.bottom) / height, 0.3),
+  );
+  const range = sphere.radius * 2.4 / (padded ? visibleRatio : 1);
   currentViewer.camera.flyToBoundingSphere(sphere, {
-    duration: force ? 0.6 : 0,
+    // 有边距时直接定位（动画结束后才能平移，会出现跳动）。
+    duration: force && !padded && !ignorePadding ? 0.6 : 0,
     // 距离取包围球半径的 2.4 倍，给左下图例和右下比例尺留出边距。
-    offset: new HeadingPitchRange(0, CesiumMath.toRadians(-50), sphere.radius * 2.4),
+    offset: new HeadingPitchRange(0, CesiumMath.toRadians(-50), range),
   });
+  if (padded) {
+    // 把画面中心平移到可见区域中心：按当前视距换算每像素对应的米数。
+    const fovy = (currentViewer.camera.frustum as { fovy?: number }).fovy ?? CesiumMath.toRadians(60);
+    const metersPerPixel = (2 * range * Math.tan(fovy / 2)) / height;
+    const shiftX = ((pad.right - pad.left) / 2) * metersPerPixel;
+    const shiftY = ((pad.bottom - pad.top) / 2) * metersPerPixel;
+    if (shiftX) currentViewer.camera.moveRight(shiftX);
+    if (shiftY) currentViewer.camera.moveDown(shiftY);
+  }
   if (props.tightView && !force) {
     const height = currentViewer.camera.positionCartographic.height;
     currentViewer.camera.zoomIn(Math.max(height * 0.56, 1));
@@ -983,7 +1057,7 @@ function resolveCssColor(value: string): string {
   position: absolute;
   z-index: 3;
   top: 16px;
-  left: 64px;
+  left: calc(64px + var(--rf-map-pad-left, 0px));
   display: grid;
   gap: 6px;
   min-width: 132px;
@@ -1010,8 +1084,8 @@ function resolveCssColor(value: string): string {
 .map-panel__scale {
   position: absolute;
   z-index: 2;
-  right: 16px;
-  bottom: 16px;
+  right: calc(16px + var(--rf-map-pad-right, 0px));
+  bottom: calc(16px + var(--rf-map-pad-bottom, 0px));
   display: grid;
   justify-items: end;
   gap: 2px;
@@ -1090,8 +1164,8 @@ function resolveCssColor(value: string): string {
 
 .map-panel__filters {
   top: 16px;
-  left: 50%;
-  width: calc(100% - 24px);
+  left: calc(50% + (var(--rf-map-pad-left, 0px) - var(--rf-map-pad-right, 0px)) / 2);
+  width: calc(100% - 24px - var(--rf-map-pad-left, 0px) - var(--rf-map-pad-right, 0px));
   max-width: 920px;
   transform: translateX(-50%);
 }
@@ -1126,8 +1200,8 @@ function resolveCssColor(value: string): string {
 }
 
 .map-panel__legend {
-  bottom: 16px;
-  left: 16px;
+  bottom: calc(16px + var(--rf-map-pad-bottom, 0px));
+  left: calc(16px + var(--rf-map-pad-left, 0px));
 }
 
 .map-panel__tools {
@@ -1137,12 +1211,12 @@ function resolveCssColor(value: string): string {
 
 .map-panel__tools--left {
   top: 16px;
-  left: 16px;
+  left: calc(16px + var(--rf-map-pad-left, 0px));
 }
 
 .map-panel__tools--right {
   top: 16px;
-  right: 16px;
+  right: calc(16px + var(--rf-map-pad-right, 0px));
 }
 
 .map-panel__tools button {

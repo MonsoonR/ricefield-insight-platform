@@ -80,12 +80,64 @@ const waterChartSeries = computed<MetricSeries | undefined>(() => {
   const points = waterSeries.value.points.filter((point) => point.observed_at >= startDate && point.observed_at <= endDate);
   return { ...waterSeries.value, points };
 });
-// 底部两图高度只有 132 px，不画图例，改由标题说明颜色（改进思路 D）；打印时加高并恢复图例。
+// 底部两图高度只有 132 px，不画图例，改由标题说明颜色（改进思路 D）；打印时也沿用标题里的图例。
 const printing = ref(false);
 /** 列表与地图双向悬停联动（改进思路 G）。 */
 const hoverPlotId = ref('');
-const waterOption = computed(() => buildWaterLevelOption(waterChartSeries.value, viewDate.value, false, printing.value));
-const weatherOption = computed(() => buildWeatherOption(weatherSeries.value, viewDate.value, printing.value));
+
+/**
+ * 布局（改进思路 F 进阶版）：默认"沉浸地图"——地图铺满主区，列表、详情、时间轴浮在地图上；
+ * 可切回"分栏"。窄屏（≤ 1100 px）和打印时一律用分栏，保证可读与报告版式不变。选择记在本机浏览器。
+ */
+type LayoutMode = 'immersive' | 'columns';
+const LAYOUT_KEY = 'rf-cockpit-layout';
+function readLayout(): LayoutMode {
+  try {
+    return window.localStorage.getItem(LAYOUT_KEY) === 'columns' ? 'columns' : 'immersive';
+  } catch {
+    return 'immersive';
+  }
+}
+const layoutMode = ref<LayoutMode>(readLayout());
+const wideQuery = window.matchMedia('(min-width: 1101px)');
+const wideScreen = ref(wideQuery.matches);
+const onWideChange = (event: MediaQueryListEvent) => { wideScreen.value = event.matches; };
+wideQuery.addEventListener('change', onWideChange);
+const immersive = computed(() => layoutMode.value === 'immersive' && wideScreen.value && !printing.value);
+/** 与下方样式中浮层尺寸一致：列表 228 + 边距 24，详情 320 + 24，时间轴 150 + 24。 */
+const IMMERSIVE_PADDING = { top: 0, left: 252, right: 344, bottom: 174 };
+
+function setLayout(mode: LayoutMode) {
+  layoutMode.value = mode;
+  try {
+    window.localStorage.setItem(LAYOUT_KEY, mode);
+  } catch {
+    // 无法写入本地存储时只在本次会话生效。
+  }
+}
+
+const timelineProps = computed(() => ({
+  start: playback.seasonStart,
+  end: playback.seasonEnd,
+  currentDate: playback.currentDate,
+  defaultDate: playback.defaultDate,
+  baselineStages: timeline.value?.baseline_stages ?? [],
+  plotStages: plotStages.value,
+  plotLabel: selectedFeature.value?.plot_code ?? '选中地块',
+  events: timeline.value?.events ?? [],
+  reminderCounts: timeline.value?.reminder_counts ?? [],
+  playing: playback.playing,
+  speed: playback.speed,
+}));
+const timelineEvents = {
+  seek: (date: string) => playback.setDate(date),
+  step: (days: number) => playback.step(days),
+  toggle: () => playback.toggle(),
+  speed: (value: 1 | 2 | 4) => playback.setSpeed(value),
+  reset: () => playback.resetToDefault(),
+};
+const waterOption = computed(() => buildWaterLevelOption(waterChartSeries.value, viewDate.value, false, false));
+const weatherOption = computed(() => buildWeatherOption(weatherSeries.value, viewDate.value, false));
 const reportFileName = computed(() => buildExportFileName(['驾驶舱报告', viewDate.value]));
 const selectedCode = computed(() => selectedFeature.value?.plot_code ?? '');
 
@@ -109,6 +161,7 @@ watch(mapWrapRef, (element, previous) => {
 onBeforeUnmount(() => {
   playback.pause();
   unregisterPrintMode();
+  wideQuery.removeEventListener('change', onWideChange);
   resizeObserver?.disconnect();
   daySeq += 1;
   plotSeq += 1;
@@ -231,7 +284,7 @@ function openReminders() {
 </script>
 
 <template>
-  <div class="cockpit">
+  <div class="cockpit" :class="{ 'cockpit--immersive': immersive }">
     <ReportHeader
       report-name="场景驾驶舱报告"
       :scenario-name="overview?.scenario.scenario_name"
@@ -250,6 +303,10 @@ function openReminders() {
         <span class="print-only-inline cockpit__print-status">
           {{ playback.currentDate }} · 对照田 {{ overview?.baseline_stage?.stage_name ?? '--' }} · 设备 {{ overview?.device_summary ? `${overview.device_summary.online}/${overview.device_summary.total}` : '--' }} · 当日提醒 {{ overview?.reminder_summary?.open ?? 0 }} 条
         </span>
+        <div v-if="wideScreen" class="cockpit__layout no-print" role="group" aria-label="驾驶舱布局">
+          <button type="button" :class="{ 'is-active': layoutMode === 'immersive' }" title="地图铺满，列表、详情与时间轴浮在地图上" @click="setLayout('immersive')">沉浸地图</button>
+          <button type="button" :class="{ 'is-active': layoutMode === 'columns' }" title="列表、地图、详情三栏并排" @click="setLayout('columns')">分栏</button>
+        </div>
         <ReportExportButton :file-name="reportFileName" :disabled="!ready || loadingDay" />
         <button type="button" class="cockpit__map-link no-print" @click="openMap">
           <MapIcon :size="15" /> 进入地图 <ArrowUpRight :size="14" />
@@ -284,6 +341,7 @@ function openReminders() {
             :loading="loadingDay && !features.length"
             :selected-plot-id="playback.selectedPlotId"
             :hover-plot-id="hoverPlotId"
+            :frame-padding="immersive ? IMMERSIVE_PADDING : null"
             :devices="devices"
             :legend="layer?.legend"
             :legend-title="currentMetric?.metric_name"
@@ -314,27 +372,15 @@ function openReminders() {
             @select-reminder="openReminders"
           />
         </aside>
+
+        <!-- 沉浸布局：时间轴作为浮层压在地图底部（改进思路 F 进阶版）。 -->
+        <section v-if="immersive" class="cockpit__float-timeline panel">
+          <GrowthStageTimeline v-bind="timelineProps" v-on="timelineEvents" />
+        </section>
       </div>
 
       <section class="cockpit__dock panel">
-        <GrowthStageTimeline
-          :start="playback.seasonStart"
-          :end="playback.seasonEnd"
-          :current-date="playback.currentDate"
-          :default-date="playback.defaultDate"
-          :baseline-stages="timeline?.baseline_stages ?? []"
-          :plot-stages="plotStages"
-          :plot-label="selectedFeature?.plot_code ?? '选中地块'"
-          :events="timeline?.events ?? []"
-          :reminder-counts="timeline?.reminder_counts ?? []"
-          :playing="playback.playing"
-          :speed="playback.speed"
-          @seek="playback.setDate"
-          @step="playback.step"
-          @toggle="playback.toggle"
-          @speed="playback.setSpeed"
-          @reset="playback.resetToDefault"
-        />
+        <GrowthStageTimeline v-if="!immersive" v-bind="timelineProps" v-on="timelineEvents" />
         <div class="cockpit__charts">
           <div>
             <h3>{{ selectedFeature?.plot_code ?? '--' }} 田面水位 <small><i class="legend-swatch legend-swatch--water" />水位 <i class="legend-swatch legend-swatch--band" />目标区间</small></h3>
@@ -510,6 +556,100 @@ function openReminders() {
 .legend-swatch--temp { background: #d9622b; }
 .legend-swatch--rain { width: 6px; height: 8px; background: #8cc3df; }
 .legend-swatch--cold { border-top: 1px dashed #3b7bbf; background: none; }
+
+/* 布局切换按钮 */
+.cockpit__layout {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--rf-border);
+  border-radius: var(--rf-radius);
+  background: var(--rf-surface);
+}
+
+.cockpit__layout button {
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--rf-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.cockpit__layout button.is-active {
+  background: var(--rf-bg);
+  color: var(--rf-text);
+  font-weight: 650;
+}
+
+/*
+ * 沉浸地图布局（改进思路 F 进阶版）：地图铺满主区，地块列表、详情与时间轴以半透明浮层叠在地图上；
+ * 下方只留两张图。只在宽屏且非打印时生效（:not(.rf-print)），打印仍用分栏版式。
+ */
+html:not(.rf-print) .cockpit--immersive .cockpit__main {
+  position: relative;
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--rf-radius-map);
+}
+
+html:not(.rf-print) .cockpit--immersive .cockpit__map {
+  position: absolute;
+  inset: 0;
+}
+
+html:not(.rf-print) .cockpit--immersive .cockpit__map :deep(.map-panel) {
+  border: 0;
+  border-radius: 0;
+}
+
+html:not(.rf-print) .cockpit--immersive .cockpit__rail,
+html:not(.rf-print) .cockpit--immersive .cockpit__inspector,
+html:not(.rf-print) .cockpit--immersive .cockpit__float-timeline {
+  position: absolute;
+  z-index: 4;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--rf-shadow-overlay);
+  backdrop-filter: blur(8px);
+}
+
+/* 列表与详情占满高度，时间轴只浮在两者之间的地图底部。 */
+html:not(.rf-print) .cockpit--immersive .cockpit__rail {
+  top: 12px;
+  bottom: 12px;
+  left: 12px;
+  width: 228px;
+}
+
+html:not(.rf-print) .cockpit--immersive .cockpit__inspector {
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: 320px;
+}
+
+html:not(.rf-print) .cockpit--immersive .cockpit__float-timeline {
+  right: 344px;
+  bottom: 12px;
+  left: 252px;
+  height: 150px;
+  padding: 10px 14px;
+  overflow: hidden;
+}
+
+html:not(.rf-print) .cockpit--immersive .cockpit__float-timeline :deep(.timeline__note) {
+  display: none;
+}
+
+/* 沉浸布局下地图可见区域较小：图例只留色带与刻度，"无数据 / 缺失 / 异常"的说明见分栏布局与地图孪生页。 */
+html:not(.rf-print) .cockpit--immersive .cockpit__map :deep(.ramp-legend__extra) {
+  display: none;
+}
+
+html:not(.rf-print) .cockpit--immersive .cockpit__dock {
+  grid-template-columns: 1fr;
+}
 
 @media (max-width: 1280px) {
   .cockpit__dock {
