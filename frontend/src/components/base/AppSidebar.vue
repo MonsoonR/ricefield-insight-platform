@@ -18,7 +18,7 @@ const items = getTwinNavigationItems().map((item, index) => ({ ...item, icon: ic
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
-    <div class="border-t border-[var(--rf-border-soft)] px-3 pt-4 text-[11px] leading-5 text-[var(--rf-text-soft)]">大创 · 毕业设计<br>水分管理与生育期孪生</div>
+    <div class="border-t border-[var(--rf-border-soft)] px-3 pt-4 text-[11px] leading-5 text-[var(--rf-text-soft)]">稻田水分管理<br>与生育期数字孪生</div>
   </aside>
 </template>
 

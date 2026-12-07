@@ -106,7 +106,7 @@ def test_scenario_overview_returns_dashboard_ready_twin_state(
     body = response.json()
     assert body["scenario"]["scenario_id"] == "demo-ricefield-2025"
     assert body["stat_cards"] == [
-        {"label": "地块数量", "value": "8", "note": "程序生成示例地块（Mock）"},
+        {"label": "地块数量", "value": "8", "note": "模拟地块"},
         {"label": "指标数量", "value": "18", "note": "数字孪生指标字典"},
         {"label": "观测天数", "value": "134", "note": "2025-05-20 至 2025-09-30"},
         {"label": "预警数量", "value": "6", "note": "数据质量问题：缺失、突变与漂移"},

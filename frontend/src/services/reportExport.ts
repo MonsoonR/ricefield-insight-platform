@@ -24,7 +24,7 @@ export interface DataModeInfo {
 /** 未知模式按模拟处理：宁可多标"模拟"，也不能把模拟数据说成真实采集。 */
 export function dataModeInfo(mode: string | null | undefined): DataModeInfo {
   if (mode === 'postgis' || mode === 'sensor') return { label: '真实传感器数据', simulated: false };
-  return { label: mode === 'mock' || !mode ? 'Mock 模拟数据' : `${mode}（按模拟数据标注）`, simulated: true };
+  return { label: mode === 'mock' || !mode ? '模拟数据' : `${mode}（按模拟数据标注）`, simulated: true };
 }
 
 export interface ReportHeaderInput {

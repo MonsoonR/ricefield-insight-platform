@@ -112,7 +112,7 @@
             <span class="map-devices__battery">{{ device.battery_pct != null ? `电量 ${device.battery_pct}%` : '市电' }}</span>
           </li>
         </ul>
-        <p class="map-devices__note">模拟设备（Mock）。选中地块的节点排在最前并高亮。</p>
+        <p class="map-devices__note">模拟设备。选中地块的节点排在最前并高亮。</p>
       </section>
     </section>
   </div>

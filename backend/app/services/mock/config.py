@@ -11,10 +11,10 @@ from datetime import date, datetime, timedelta, timezone
 TZ = timezone(timedelta(hours=8))
 
 SCENARIO_ID = "demo-ricefield-2025"
-SCENARIO_NAME = "稻田数字孪生演示场景 2025"
+SCENARIO_NAME = "前郭灌区试验田 2025 季"
 SCENARIO_DESCRIPTION = (
     "寒地单季粳稻模拟场景：吉林松原前郭灌区一带的连片水田上布置两片试验区共 8 个地块，"
-    "每块地 1 个田间节点，全场 1 个气象站。全部数据为 Mock 生成，不对应任何真实田块或合作方。"
+    "每块地 1 个田间节点，全场 1 个气象站。全部数据为模拟生成，不对应任何真实田块或合作方。"
 )
 CROP_DESCRIPTION = "寒地单季粳稻（模拟）"
 VARIETY_NAME = "寒地粳稻（模拟品种）"

@@ -217,7 +217,7 @@
             </div>
           </li>
         </ol>
-        <p class="plot-history__note">来源：模拟农事记录（Mock）</p>
+        <p class="plot-history__note">来源：模拟农事记录</p>
       </section>
     </div>
   </PageContainer>

@@ -17,8 +17,8 @@ const devices = ref<Device[]>([]);
 const error = ref('');
 
 const layers = [
-  { name: '感知层', now: 'Mock 生成器模拟 8 个田间节点（水位、水温、土温、土壤含水率）+ 1 个气象站（气温、湿度、降水）', next: '团队自有传感器节点' },
-  { name: '通信层', now: '进程内生成，无网络传输', next: 'MQTT 或 HTTP 上报（待确认），断线缓存补传' },
+  { name: '感知层', now: '模拟数据生成 8 个田间节点（水位、水温、土温、土壤含水率）+ 1 个气象站（气温、湿度、降水）', next: '现场部署的传感器节点' },
+  { name: '通信层', now: '进程内生成，无网络传输', next: 'MQTT / HTTP 上报，断线缓存补传' },
   { name: '数据层', now: '观测长表（小时）+ 日聚合，启动时生成并缓存', next: 'PostgreSQL + PostGIS 正式库' },
   { name: '孪生层', now: '日聚合、有效积温生育期估计、14 条规则智能提醒、质量检测', next: '同左，接入真实读数' },
   { name: '应用层', now: '驾驶舱、地图孪生、地块画像、指标对比、预警提醒、系统说明', next: '同左，可增设备管理页' },
@@ -32,30 +32,18 @@ const twins = [
 ];
 
 const stages = [
-  { code: 'A', name: 'Mock 数据', desc: '后端程序生成整季数据，地块性格可复现；全部标注模拟。', current: true },
-  { code: 'B', name: '真实传感器', desc: '团队硬件上报进入同一套长表结构，Mock 与真实可切换。', current: false },
-  { code: 'C', name: '图像 / 无人机（可选）', desc: '图像辅助确认生育期、计算长势，作为加分或论文拓展。', current: false },
+  { code: 'A', name: '模拟数据', desc: '系统生成整季数据，地块状况可复现；页面与报告均标注为模拟。', current: true },
+  { code: 'B', name: '真实传感器', desc: '现场传感器上报进入同一套观测结构，模拟与实测可切换。', current: false },
+  { code: 'C', name: '图像 / 无人机（可选）', desc: '图像辅助确认生育期、评估长势。', current: false },
 ];
 
 const boundaries = [
-  '不接入外部客户真实数据，不提供 Excel / GeoJSON / PDF / 图片导入中心',
+  '数据只来自接入的田间节点与气象站，不提供文件导入',
   '只做智能提醒，不做自动控制执行（不自动开闸、不自动灌溉）',
   '不输出施肥量、用药等农艺处方，不做确定性病害诊断',
-  '提醒阈值与农时为演示默认值，用于真实田块前需与导师或当地农技规范核对',
+  '提醒阈值与农时为系统默认值，用于具体田块前应按当地农技规范校准',
 ];
 
-const docs = [
-  ['docs/PROJECT_PLAN.md', '项目定位、孪生分层、数据阶段与范围'],
-  ['docs/REALIGNMENT_2026-11.md', '2026-11 纠偏记录与已确认决定'],
-  ['docs/ARCHITECTURE.md', '五层架构与前后端边界'],
-  ['docs/DATA_MODEL.md', '场景、地块、设备、观测、生育期、农事、提醒模型'],
-  ['docs/METRIC_DICTIONARY.md', '指标字典'],
-  ['docs/IMPORT_GUIDE.md', 'Mock 数据生成规则与提醒规则'],
-  ['docs/API.md', '接口契约'],
-  ['docs/DESIGN_SYSTEM.md', '界面与交互规范'],
-  ['docs/USER_MANUAL.md', '页面使用说明'],
-  ['docs/DEMO_SCRIPT.md', '答辩演示脚本'],
-];
 
 const PRIORITY_LABEL: Record<string, string> = { core: '核心', auxiliary: '辅助', derived: '派生', secondary: '化验' };
 const sortedMetrics = computed(() => {
@@ -105,12 +93,11 @@ onMounted(async () => {
       <div>
         <h2>稻田智研平台 · 面向稻田水分管理与生育期识别的低成本数字孪生</h2>
         <p>
-          主线：稻田环境感知 → 田块空间映射 → 状态趋势分析 → 生育期与水分智能提醒 → 可视化演示（含历史回放）。
-          大学生创新训练项目兼本科毕业设计。
+          主线：稻田环境感知 → 田块空间映射 → 状态趋势分析 → 生育期与水分智能提醒 → 可视化与历史回放。
         </p>
       </div>
       <dl class="docs-intro__facts">
-        <div><dt>数据模式</dt><dd><span class="docs-badge">{{ scenario?.data_mode === 'mock' ? 'Mock 模拟数据' : scenario?.data_mode ?? '--' }}</span></dd></div>
+        <div><dt>数据模式</dt><dd><span class="docs-badge">{{ scenario?.data_mode === 'mock' ? '模拟数据' : scenario?.data_mode ?? '--' }}</span></dd></div>
         <div><dt>作物</dt><dd>{{ scenario?.crop ?? '--' }}</dd></div>
         <div><dt>季节</dt><dd>{{ scenario?.date_range.start_date ?? '--' }} 至 {{ scenario?.date_range.end_date ?? '--' }}</dd></div>
         <div><dt>规模</dt><dd>{{ scenario?.plot_count ?? '--' }} 个地块 · {{ devices.length }} 台设备 · {{ scenario?.metric_count ?? '--' }} 个指标</dd></div>
@@ -120,14 +107,14 @@ onMounted(async () => {
     <section class="docs-section panel">
       <header class="docs-arch__head">
         <h3 class="section-title">五层架构</h3>
-        <span>数据自下而上流动；左为当前（阶段 A），右为接入真实传感器后（阶段 B）的变化</span>
+        <span>数据自下而上流动；左为当前（模拟数据），右为接入现场传感器后的变化</span>
       </header>
       <!-- 分层示意图：自上而下为应用层 → 感知层，层间箭头表示数据流向（自下而上）。 -->
       <ol class="docs-arch">
         <li v-for="(layer, index) in [...layers].reverse()" :key="layer.name" class="docs-arch__layer" :style="{ '--step': layers.length - 1 - index }">
           <strong class="docs-arch__name">{{ layer.name }}</strong>
           <span class="docs-arch__now">{{ layer.now }}</span>
-          <span class="docs-arch__next"><em>阶段 B</em>{{ layer.next }}</span>
+          <span class="docs-arch__next"><em>接入后</em>{{ layer.next }}</span>
           <span v-if="index < layers.length - 1" class="docs-arch__arrow" aria-hidden="true">▲</span>
         </li>
       </ol>
@@ -156,7 +143,7 @@ onMounted(async () => {
             </div>
           </li>
         </ol>
-        <h4>边界</h4>
+        <h4>使用边界</h4>
         <ul class="docs-boundaries">
           <li v-for="item in boundaries" :key="item">{{ item }}</li>
         </ul>
@@ -217,10 +204,6 @@ onMounted(async () => {
             </li>
           </ul>
         </div>
-        <h4>文档索引 <small>（项目仓库 docs/ 目录，答辩时可按需打开）</small></h4>
-        <ul class="docs-index">
-          <li v-for="[path, desc] in docs" :key="path"><code>{{ path }}</code><span>{{ desc }}</span></li>
-        </ul>
       </section>
     </div>
   </PageContainer>
@@ -424,11 +407,6 @@ onMounted(async () => {
   color: var(--rf-text-muted);
 }
 
-.docs-section h4 small {
-  color: var(--rf-text-soft);
-  font-weight: 400;
-}
-
 /* 规则表：名称与类别不折行。 */
 .docs-table td:nth-child(2),
 .docs-table td:nth-child(3) {
@@ -562,29 +540,6 @@ onMounted(async () => {
   color: var(--rf-status-empty);
 }
 
-.docs-index {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-}
-
-.docs-index li {
-  display: grid;
-  grid-template-columns: 220px 1fr;
-  gap: 8px;
-}
-
-.docs-index code {
-  color: var(--rf-primary);
-}
-
-.docs-index span {
-  color: var(--rf-text-muted);
-}
-
 @media (max-width: 1100px) {
   .docs-intro,
   .docs-grid,
@@ -604,10 +559,6 @@ onMounted(async () => {
 
   .docs-arch__name {
     grid-row: span 2;
-  }
-
-  .docs-index li {
-    grid-template-columns: 1fr;
   }
 
   /* 规则表在窄屏保持可读宽度，在自身容器内横向滚动，不压缩"触发条件"列。 */

@@ -143,7 +143,7 @@ class MvpDataStore:
             reminder_summary=ReminderSummary(open=len(active), by_level=by_level, by_category=by_category),
             scenario=scenario,
             stat_cards=[
-                TwinStatCard(label="地块数量", value=str(len(snapshot.plots)), note="程序生成示例地块（Mock）"),
+                TwinStatCard(label="地块数量", value=str(len(snapshot.plots)), note="模拟地块"),
                 TwinStatCard(label="指标数量", value=str(len(snapshot.metrics)), note="数字孪生指标字典"),
                 TwinStatCard(
                     label="观测天数",

@@ -77,7 +77,7 @@ RULES: tuple[ReminderRule, ...] = (
         condition="有地块处于拔节孕穗期时，日均气温 < 17 °C。",
         thresholds=THRESHOLDS["E01"],
         default_level="warning",
-        reference="寒地粳稻孕穗期遇 17 °C 以下低温易发生障碍型冷害（演示默认阈值）。",
+        reference="寒地粳稻孕穗期遇 17 °C 以下低温易发生障碍型冷害（默认阈值）。",
     ),
     ReminderRule(
         rule_code="E02",
@@ -87,7 +87,7 @@ RULES: tuple[ReminderRule, ...] = (
         condition="有地块处于抽穗扬花期时，日最高气温 ≥ 35 °C。",
         thresholds=THRESHOLDS["E02"],
         default_level="warning",
-        reference="抽穗扬花期高温影响授粉结实（演示默认阈值）。",
+        reference="抽穗扬花期高温影响授粉结实（默认阈值）。",
     ),
     ReminderRule(
         rule_code="E03",

@@ -55,7 +55,7 @@
         </button>
       </div>
 
-      <p class="inspector__source">数据来源：模拟田间节点 / 模拟气象站（Mock，非真实采集）</p>
+      <p class="inspector__source">数据来源：模拟田间节点 / 模拟气象站（模拟数据，非实测）</p>
     </template>
     <p v-else class="inspector__empty">在地图或左侧列表中选择地块。</p>
   </section>

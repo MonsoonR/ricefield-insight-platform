@@ -9,7 +9,7 @@ assert.equal(report.buildExportFileName(['地块画像', null, 'A02', ''], 'png'
 assert.equal(report.buildExportFileName(['多地块趋势 · 田面水位'], '.png'), '稻田智研_多地块趋势_·_田面水位.png');
 
 // 数据模式：mock 与未知都标模拟，只有真实库标真实
-assert.deepEqual(report.dataModeInfo('mock'), { label: 'Mock 模拟数据', simulated: true });
+assert.deepEqual(report.dataModeInfo('mock'), { label: '模拟数据', simulated: true });
 assert.equal(report.dataModeInfo(undefined).simulated, true);
 assert.equal(report.dataModeInfo('demo').simulated, true);
 assert.deepEqual(report.dataModeInfo('postgis'), { label: '真实传感器数据', simulated: false });
@@ -17,17 +17,17 @@ assert.deepEqual(report.dataModeInfo('postgis'), { label: '真实传感器数据
 // 页眉字段
 const rows = report.buildReportHeaderRows({
   reportName: '地块画像报告',
-  scenarioName: '前郭灌区水稻演示场景',
+  scenarioName: '前郭灌区试验田 2025 季',
   date: '2025-07-22',
   dataMode: 'mock',
   plotLabel: 'A02',
   generatedAt: new Date(2026, 10, 14, 9, 5),
 });
 assert.deepEqual(rows, [
-  { label: '场景', value: '前郭灌区水稻演示场景' },
+  { label: '场景', value: '前郭灌区试验田 2025 季' },
   { label: '数据日期', value: '2025-07-22' },
   { label: '地块', value: 'A02' },
-  { label: '数据模式', value: 'Mock 模拟数据' },
+  { label: '数据模式', value: '模拟数据' },
   { label: '导出时间', value: '2026-11-14 09:05' },
 ]);
 assert.equal(report.buildReportHeaderRows({ reportName: 'x', generatedAt: new Date(2026, 0, 1) }).length, 4);

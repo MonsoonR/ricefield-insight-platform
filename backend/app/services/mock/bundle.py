@@ -351,7 +351,7 @@ def _build_batches(observations: list[MetricObservation], issues: list[DataQuali
             record_count=entry["records"],
             warning_count=entry["warnings"],
             error_count=entry["errors"],
-            description="Mock 数据生成器输出，非真实采集。",
+            description="模拟数据生成器输出，非真实采集。",
         ))
     return batches
 
@@ -363,7 +363,7 @@ def _build_data_sources() -> list[DataSource]:
             data_source_id=config.SOURCE_BOUNDARY,
             source_name="程序生成示例地块边界",
             source_type="generated_boundary",
-            description="在卫星底图上贴合田埂量取的旋转矩形，代表两片试验区共 8 个演示地块，不对应任何真实权属地块。",
+            description="在卫星底图上贴合田埂量取的旋转矩形，代表两片试验区共 8 个模拟地块，不对应任何真实权属地块。",
             generation_rule=f"锚点 {config.FIELD_ANCHOR_LON}, {config.FIELD_ANCHOR_LAT}，旋转 {config.FIELD_ROTATION_DEG}°，列宽 {config.FIELD_COLUMN_WIDTH_M} m。",
             created_at=created,
         ),

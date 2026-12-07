@@ -102,7 +102,7 @@ assert.deepEqual(
 assert.deepEqual(
   pageLinkage.getTwinNavigationItems().map((item) => item.label),
   ['场景驾驶舱', '地图孪生', '地块画像', '指标对比', '预警提醒', '系统说明'],
-  '新版导航应形成六页数字孪生答辩闭环',
+  '新版导航应形成六页数字孪生业务闭环',
 );
 
 assert.equal(
