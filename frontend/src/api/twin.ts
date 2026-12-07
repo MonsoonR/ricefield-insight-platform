@@ -8,6 +8,7 @@ import type {
   FarmEvent,
   Granularity,
   GrowthStagesResponse,
+  IrrigationScenarioResponse,
   ReminderDetailResponse,
   ReminderRule,
   RemindersResponse,
@@ -106,6 +107,14 @@ export async function fetchTrendCompare(filters: {
       plot_ids: filters.plotIds?.join(','),
       granularity: filters.granularity,
     }),
+  });
+  return data;
+}
+
+/** 情景推演：常规淹灌与干湿交替的模拟对比（WP14）。 */
+export async function fetchIrrigationScenarios(filters: { plotId?: string | null; awdThresholdCm?: number } = {}) {
+  const { data } = await http.get<IrrigationScenarioResponse>('/analysis/irrigation-scenarios', {
+    params: clean({ plot_id: filters.plotId, awd_threshold_cm: filters.awdThresholdCm?.toString() }),
   });
   return data;
 }

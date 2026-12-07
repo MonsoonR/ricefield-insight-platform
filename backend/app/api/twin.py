@@ -14,6 +14,8 @@ from app.schemas.twin_api import (
     FarmEventsQuery,
     FarmEventsResponse,
     GrowthStagesResponse,
+    IrrigationScenarioQuery,
+    IrrigationScenarioResponse,
     RangeQuery,
     ReminderDetailResponse,
     ReminderRulesResponse,
@@ -25,7 +27,7 @@ from app.schemas.twin_api import (
     TrendCompareResponse,
     WeatherSeriesResponse,
 )
-from app.services import twin_endpoints
+from app.services import irrigation_scenarios, twin_endpoints
 from app.services.mvp_data import MvpDataStore
 
 router = APIRouter(tags=["孪生 v2 接口"])
@@ -116,3 +118,20 @@ def read_trend_compare(query: Annotated[TrendCompareQuery, Depends()], data_stor
     store = _mock_store(data_store, query.scenario_id)
     _ensure_metric_exists(query.metric_code)
     return twin_endpoints.trend_compare(store, query)
+
+
+@router.get("/analysis/irrigation-scenarios", response_model=IrrigationScenarioResponse)
+def read_irrigation_scenarios(query: Annotated[IrrigationScenarioQuery, Depends()], data_store: Store) -> IrrigationScenarioResponse:
+    """情景推演：同一气象下常规淹灌与干湿交替的模拟用水量与水位过程对比。"""
+    store = _mock_store(data_store, query.scenario_id)
+    if query.awd_threshold_cm not in irrigation_scenarios.THRESHOLD_OPTIONS:
+        options = ' / '.join(str(item) for item in irrigation_scenarios.THRESHOLD_OPTIONS)
+        raise HTTPException(status_code=422, detail=f"落干深度只支持 {options} cm")
+    plot_code = "A01"
+    if query.plot_id:
+        plot = store.get_plot(query.plot_id)
+        if plot is None:
+            raise HTTPException(status_code=404, detail=f"未找到地块：{query.plot_id}")
+        plot_code = plot.plot_code
+    scenario_id = query.scenario_id or store.get_current_scenario().scenario_id
+    return irrigation_scenarios.build_response(scenario_id, plot_code, query.awd_threshold_cm)

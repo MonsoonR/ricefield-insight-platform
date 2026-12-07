@@ -37,6 +37,7 @@
 | `GET /api/reminders/{reminder_id}` | 提醒详情 + 证据读数 |
 | `GET /api/analysis/metric-compare?metric_code&observed_at&region` | 当日地块排行 + 坐标轴建议 |
 | `GET /api/analysis/trend-compare?metric_code&start_date&end_date&plot_ids&granularity` | 多地块趋势对比 |
+| `GET /api/analysis/irrigation-scenarios?plot_id&awd_threshold_cm` | 情景推演（WP14）：同一气象下常规淹灌与干湿交替的模拟用水量、水量平衡与水位过程 |
 | `GET /api/analysis/warnings` | 数据质量问题。**前端已不再调用**（WP9 起预警提醒页改用 `/reminders`，数据质量用 `/reminders?category=data_quality`）；后端暂保留并有测试，WP16 清理时决定是否删除 |
 | `GET /api/analysis/correlation` | 占位接口 |
 
@@ -112,12 +113,28 @@
 
 返回对照田 A01 的生育期分段 `baseline_stages`、指定地块的 `plot_stages`、`events`（不传 `plot_id` 时去掉日常复水 / 排水，只留关键农事；传 `plot_id` 时返回该地块全部事件 + 场景级事件）、`reminder_counts`（每日活跃提醒数及级别分布）。
 
+### 情景推演 `/analysis/irrigation-scenarios`
+
+参数：`plot_id`（水位过程展示的地块，默认 A01）、`awd_threshold_cm`（干湿交替落干深度，只接受 10 / 15 / 20，默认 15，其他值返回 422）。地块不存在返回 404。
+
+| 字段 | 说明 |
+|---|---|
+| `strategies[]` | `continuous_flooding`（常规淹灌）、`awd`（干湿交替）的名称与规则文字 |
+| `field[]` | 每种策略的全场合计：`irrigation_m3`、`irrigation_count`、`irrigation_mm` / `rainfall_mm` / `evapotranspiration_mm` / `percolation_mm` / `drainage_mm` / `storage_change_mm`（按地块面积加权水深）、`no_standing_water_hours`、`root_stress_hours`（8 块合计） |
+| `saving` | 干湿交替相对常规淹灌的节省量：`irrigation_m3`、`irrigation_mm`、`irrigation_percent`、`irrigation_count`（正数为节省） |
+| `plots[]` | 分地块：面积、两种策略合计、`saving` |
+| `series` | 选中地块逐时水位：`start` + `step_hours`，`levels[]` 每种策略一组 `values`（第 i 个值对应 start + i 小时） |
+| `phases[]` | 选中地块两种策略的管理阶段段落（插秧前泡田、淹灌、返青浅水、干湿交替、分蘖末晒田、深水护胎、抽穗扬花浅水、成熟前断水） |
+| `daily[]` | 每日降水与全场累计灌水量（按策略） |
+| `assumptions[]` | 推演假设与边界（理想执行、根层缺水口径、不估算产量等） |
+
+结果为模型推演，非实测；计算规则见 `docs/IMPORT_GUIDE.md`"情景推演"。
+
 ## P1 加分接口（未实现）
 
 | 接口 | 用途 |
 |---|---|
 | `GET /api/realtime/latest?since` | 模拟实时模式：按演示时钟返回新读数，前端轮询 |
-| `GET /api/analysis/irrigation-scenarios` | 情景推演：同一气象下"常规淹灌"与"干湿交替"的模拟用水量与水位过程对比 |
 
 ## 阶段 B（需单独确认）
 

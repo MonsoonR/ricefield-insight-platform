@@ -6,7 +6,8 @@
 
 - 2026-11-06 项目纠偏：定位改为"面向稻田水分管理与生育期识别的数字孪生平台"（大创兼毕设），先 Mock 后接真实传感器，只做智能提醒不做控制。见 `docs/REALIGNMENT_2026-11.md`。
 - **第一阶段（Mock 数据）WP0 – WP12 已完成**：六页按新定位重写，2026-11-14 界面走查的 20 条问题与改进思路 A – G 全部落地（见 `docs/UI_REVIEW_2026-11-14.md`），WP12 完成全站验收与文档回写。
-- 尚未开始：WP13 模拟实时模式、WP14 情景推演、WP15 真实传感器接入方案、WP16 仓库清理。
+- WP14 情景推演 2026-12-07 完成：单独页面 `/irrigation-scenarios`，常规淹灌 vs 干湿交替（落干深度三档）。
+- 尚未开始：WP13 模拟实时模式、WP15 真实传感器接入方案、WP16 仓库清理。
 - 验收依据：`docs/RELEASE_CHECKLIST.md`（含 2026-12-07 核对结果）；使用说明：`docs/USER_MANUAL.md`；答辩：`docs/DEMO_SCRIPT.md`。
 - 分支为 `main`；未来任务仍应现场查看 Git 状态。
 
@@ -14,15 +15,15 @@
 
 | 位置 | 现有内容 | 说明 |
 |---|---|---|
-| `frontend/src/main.ts`、`App.vue`、`router/index.ts` | 前端挂载、六页路由、打印模式监听（`installPrintMode`） | 页面名：场景驾驶舱、地图孪生、地块画像、指标对比、预警提醒、系统说明 |
+| `frontend/src/main.ts`、`App.vue`、`router/index.ts` | 前端挂载、七个页面路由、打印模式监听（`installPrintMode`） | 页面名：场景驾驶舱、地图孪生、地块画像、指标对比、预警提醒、情景推演、系统说明 |
 | `frontend/src/layouts/MainLayout.vue` | 使用 `base/AppShell` | 全局布局唯一入口 |
 | `frontend/src/components/base/` | 外壳、导航、顶栏全局状态条（`GlobalStatusBar`）、图表（`EChartView`，含保存图片）、地图（`CesiumMapPanel`，含 `framePadding`、悬停、打印快照）、色阶图例、提醒卡、报告页眉与导出按钮、状态标签等 | 全站视觉与交互集中在这一层 |
 | `frontend/src/components/ui/` | shadcn-vue / Reka UI 原子组件 | 保留 |
 | `frontend/src/components/workbench/` | `PlotListRail`、`PlotInspector`（驾驶舱与地图孪生共用）、`GrowthStageTimeline`、命令栏与地图容器 | — |
 | `frontend/src/components/map/` | 旧地块趋势组件 | 检查引用后维护 |
-| `frontend/src/pages/` | 六页业务组件 | 驾驶舱含沉浸 / 分栏两种布局 |
+| `frontend/src/pages/` | 七个页面组件（六个业务页 + 情景推演） | 驾驶舱含沉浸 / 分栏两种布局 |
 | `frontend/src/api/`、`types/` | Axios 请求与类型；`api/twin.ts` 为 v2 接口 | 与 `docs/API.md` 一致 |
-| `frontend/src/services/` | 可测试的纯函数：色阶、地图叠加、地图着色方式（`mapColorModes`）、回放、驾驶舱图表、画像图表与视图、对比、提醒视图、报告导出、页面联动 | services 之间不互相 import |
+| `frontend/src/services/` | 可测试的纯函数：色阶、地图叠加、地图着色方式（`mapColorModes`）、回放、驾驶舱图表、画像图表与视图、对比、提醒视图、报告导出、页面联动、情景推演（`scenarioView`） | services 之间不互相 import |
 | `frontend/src/utils/` | 状态与级别映射、数据来源中文名（`labels.ts`）、ECharts 主题（`chartTheme.ts`）、打印模式（`printReport.ts`） | — |
 | `frontend/src/stores/` | `playback.ts` 回放 store（日期、播放、倍速、选中地块） | 各页共享，由顶栏状态条初始化 |
 | `frontend/src/styles/global.css`、`tailwind.config.js` | 设计 token（中性暖灰界面、数据语义色）、打印模式样式 | 参数见 `DESIGN_SYSTEM.md` |
@@ -31,12 +32,13 @@
 | `backend/app/services/aggregation.py` | 小时 → 日聚合 | 阶段 B 真实数据复用 |
 | `backend/app/services/reminder_rules.py`、`reminders.py` | 14 条规则与提醒生成 | 阈值为演示默认值 |
 | `backend/app/services/mvp_data.py`、`twin_queries.py`、`twin_endpoints.py` | 场景、地图（含水位目标区间）、趋势、对比、设备、生育期、农事、提醒查询 | — |
+| `backend/app/services/irrigation_scenarios.py` | 情景推演（WP14） | 参数为默认值，规则见 `docs/IMPORT_GUIDE.md` |
 | `backend/app/services/database_data.py`、`models/`、`db/`、`alembic/` | 可选持久化 | 阶段 B 扩展 |
 | `backend/app/schemas/`、`core/metric_dictionary.py` | 数据结构与指标字典 | — |
-| `backend/tests/` | 后端测试（73 项） | — |
-| `frontend/src/services/__tests__/` | 14 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
+| `backend/tests/` | 后端测试（79 项） | — |
+| `frontend/src/services/__tests__/` | 15 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
 
-## 六页现状
+## 页面现状
 
 | 页面 | 文件 | 现状（2026-12-07） |
 |---|---|---|
@@ -45,6 +47,7 @@
 | 地块画像 | `PlotDetailPage.vue` | ✅ 身份栏（当日提醒级别）、生育进度、水位主图约 2/3 宽、分组指标快照、批次 / 提醒 / 农事；导出报告 4 页 |
 | 指标对比 | `MetricComparePage.vue` | ✅ 趋势叠加（日 / 小时），"偏离目标"排行与默认高亮，区域对比，明细默认收起 |
 | 预警提醒 | `WarningAnalysisPage.vue` | ✅ 五类统计、当日 / 全季、列表 + 地图 + 详情证据图，全季明细 |
+| 情景推演 | `IrrigationScenarioPage.vue` | ✅ 落干深度三档、四张指标卡、逐时水位过程（阶段底色与降水）、累计灌水、水量平衡、分地块表与推演假设 |
 | 系统说明 | `SystemDocsPage.vue` | ✅ 平台定位、五层架构示意图、四层孪生、数据阶段、规则 / 指标 / 设备表（来自 API） |
 
 ## 设计资产与文档层级
@@ -68,4 +71,4 @@
 
 ## 接下来怎么继续
 
-第一阶段已可用于答辩彩排。后续按 `docs/NEXT_ACTION_TODO.md`：WP14 情景推演（为毕设提供量化结果，需先确认展示位置）、WP15 真实传感器接入方案（需要硬件信息）、WP13 模拟实时模式、WP16 仓库清理。
+第一阶段已可用于答辩彩排。后续按 `docs/NEXT_ACTION_TODO.md`：WP15 真实传感器接入方案（需要硬件信息）、WP13 模拟实时模式、WP16 仓库清理。

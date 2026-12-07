@@ -31,6 +31,7 @@ Vue 3、TypeScript、Vite、Vue Router、Pinia、Tailwind CSS、shadcn-vue / Rek
 | /plot-detail/:plotId? | PlotDetailPage.vue | 地块画像 |
 | /metric-compare | MetricComparePage.vue | 指标对比 |
 | /warnings | WarningAnalysisPage.vue | 预警提醒 |
+| /irrigation-scenarios | IrrigationScenarioPage.vue | 情景推演（WP14） |
 | /system-docs | SystemDocsPage.vue | 系统说明 |
 
 页面导航使用 `services/pageLinkage.ts`。
@@ -47,6 +48,7 @@ Vue 3、TypeScript、Vite、Vue Router、Pinia、Tailwind CSS、shadcn-vue / Rek
 ## 当前实现状态（2026-11-14）
 
 - 六页均可打开，API 联动、过期响应处理、地图选择同步已有测试覆盖（`test:map-page` 等）。
+- WP14 情景推演（2026-12-07）：新增 `IrrigationScenarioPage.vue`，图表与汇总在 `services/scenarioView.ts`（`test:scenario-view`），接口 `api/twin.ts` 的 `fetchIrrigationScenarios`；页面不跟随顶栏日期。水位图的时间缩放只响应 Ctrl + 滚轮，普通滚轮留给页面滚动。
 - 页面评估修正（2026-12-07）：地图孪生新增着色方式（`services/mapColorModes.ts`：数值 / 相对目标 / 较前一天 / 较 7 天前，`test:map-color-modes`）；水位目标带堆叠改用 `stackStrategy: 'all'`，下限为负时不再画到 0 以上；`utils/labels.ts` 新增 `frequencyLabel` / `aggregationLabel`。
 - 第二轮界面优化（2026-11-14）：`base/GlobalStatusBar.vue` 顶栏全局状态条（负责初始化季节与默认日期，页面不再放日期控件）；`utils/chartTheme.ts` 全站 ECharts 主题（`EChartView` 以 `CHART_THEME` 初始化）；`utils/labels.ts` 数据来源中文名；`overviewCharts.buildMetricLineOption` 通用单指标折线；`compareView.targetDeviations / mostOffTarget` 偏离目标排行；`mapAnalysis.targetStatus` 相对目标状态；`CesiumMapPanel` 新增 `hoverPlotId` 属性与 `plot-hover` 事件、底图降饱和、填充色渐变；`PlotListRail` 新增 `hoverPlotId` 与 `hover` 事件。设计参数见 `DESIGN_SYSTEM.md`"2026-11-14 视觉调整"。
 - 界面走查修复（2026-11-14，见 `docs/UI_REVIEW_2026-11-14.md`）：`PlotInspector` 为驾驶舱与地图孪生共用的地块详情（新增 `maxReminders`）；`StatusTag` 新增 `quiet`（正常不打彩色标签）；画像页逻辑在 `services/plotProfileView.ts`（`test:plot-profile-view`）；`CesiumMapPanel` 初始取景改为按 `collectLonLatPoints` 算包围球同步设置相机，不再依赖 `viewer.zoomTo(dataSource)`；`overviewCharts` 的参考线每条自带标签，当前日期竖线不显示文字。
@@ -68,6 +70,7 @@ npm --prefix frontend run test:map-page
 npm --prefix frontend run test:color-ramp
 npm --prefix frontend run test:map-overlays
 npm --prefix frontend run test:map-color-modes
+npm --prefix frontend run test:scenario-view
 npm --prefix frontend run test:playback
 npm --prefix frontend run test:overview-charts
 npm --prefix frontend run test:plot-profile-charts

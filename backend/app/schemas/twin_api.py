@@ -157,3 +157,100 @@ class TrendCompareResponse(BaseModel):
     unit: str
     granularity: Granularity
     items: list[PlotTrend]
+
+
+# ---- 情景推演（WP14）：同一气象下常规淹灌与干湿交替的模拟对比 ----
+
+IrrigationStrategyCode = Literal["continuous_flooding", "awd"]
+
+
+class IrrigationScenarioQuery(BaseModel):
+    scenario_id: str | None = None
+    plot_id: str | None = Field(default=None, description="水位过程展示的地块，默认对照田 A01")
+    awd_threshold_cm: int = Field(default=15, description="干湿交替落干深度：水位降到田面下多少厘米再复水，可选 10 / 15 / 20")
+
+
+class IrrigationStrategy(BaseModel):
+    code: IrrigationStrategyCode
+    name: str
+    rules: list[str]
+
+
+class IrrigationTotals(BaseModel):
+    """一种策略的全季合计。mm 为水深；全场合计时按地块面积加权。"""
+
+    strategy_code: IrrigationStrategyCode
+    irrigation_mm: float
+    irrigation_m3: float
+    irrigation_count: int
+    rainfall_mm: float
+    drainage_mm: float
+    percolation_mm: float
+    evapotranspiration_mm: float
+    storage_change_mm: float
+    no_standing_water_hours: int
+    root_stress_hours: int
+
+
+class IrrigationSaving(BaseModel):
+    """干湿交替相对常规淹灌的节省量（正数为节省）。"""
+
+    irrigation_m3: float
+    irrigation_mm: float
+    irrigation_percent: float | None
+    irrigation_count: int
+
+
+class PlotIrrigationResult(BaseModel):
+    plot_id: str
+    plot_code: str
+    region: str | None
+    area_mu: float
+    results: list[IrrigationTotals]
+    saving: IrrigationSaving
+
+
+class ScenarioPhase(BaseModel):
+    strategy_code: IrrigationStrategyCode
+    code: str
+    name: str
+    start_date: dt.date
+    end_date: dt.date
+
+
+class StrategyLevels(BaseModel):
+    strategy_code: IrrigationStrategyCode
+    values: list[float]
+
+
+class IrrigationLevelSeries(BaseModel):
+    """选中地块的逐时田面水位：第 i 个值对应 start + i × step_hours。"""
+
+    plot_id: str
+    plot_code: str
+    start: dt.datetime
+    step_hours: int
+    levels: list[StrategyLevels]
+
+
+class ScenarioDaily(BaseModel):
+    date: dt.date
+    rainfall_mm: float
+    cumulative_irrigation_m3: dict[str, float] = Field(description="策略编码 → 全场累计灌水量")
+
+
+class IrrigationScenarioResponse(BaseModel):
+    scenario_id: str
+    awd_threshold_cm: int
+    threshold_options: list[int]
+    root_stress_level_cm: float
+    season_start: dt.date
+    season_end: dt.date
+    strategies: list[IrrigationStrategy]
+    field: list[IrrigationTotals]
+    saving: IrrigationSaving
+    plots: list[PlotIrrigationResult]
+    series: IrrigationLevelSeries
+    phases: list[ScenarioPhase]
+    daily: list[ScenarioDaily]
+    assumptions: list[str]

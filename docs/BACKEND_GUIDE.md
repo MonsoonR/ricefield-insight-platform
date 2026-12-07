@@ -34,6 +34,7 @@ backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --rel
 | `services/twin_queries.py` | 已实现（WP3） | 索引、色阶范围、生育期、设备状态、提醒统计、目标带等公共查询 |
 | `services/twin_endpoints.py` | 已实现（WP3） | 设备、气象、生育期、时间轴、农事事件、提醒、趋势对比 |
 | `api/twin.py`、`schemas/twin_api.py` | 已实现（WP3） | v2 新增接口路由与结构；非 Mock 后端返回 501 |
+| `services/irrigation_scenarios.py` | 已实现（WP14） | 情景推演：常规淹灌 / 干湿交替两种策略的阶段规则、理想执行水量平衡（储水量记账）、全场与分地块汇总；按落干深度缓存 |
 
 生育期估计放在 `services/mock/growth.py`，阶段 B 接入真实数据时再抽成独立服务。
 

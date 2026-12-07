@@ -39,6 +39,12 @@ export const routes = [
         meta: { title: '预警提醒', subtitle: '水分、环境、生育期、设备与数据质量五类智能提醒，可追溯规则与读数。' },
       },
       {
+        path: 'irrigation-scenarios',
+        name: 'irrigation-scenarios',
+        component: () => import('@/pages/IrrigationScenarioPage.vue'),
+        meta: { title: '情景推演', subtitle: '同一季气象下比较常规淹灌与干湿交替的灌水量、水位过程与敏感期缺水风险。' },
+      },
+      {
         path: 'system-docs',
         name: 'system-docs',
         component: () => import('@/pages/SystemDocsPage.vue'),

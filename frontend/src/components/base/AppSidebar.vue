@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { BarChart3, BookOpen, Gauge, LandPlot, Map, TriangleAlert } from 'lucide-vue-next';
+import { BarChart3, BookOpen, Droplets, Gauge, LandPlot, Map, TriangleAlert } from 'lucide-vue-next';
 import { getTwinNavigationItems } from '@/services/pageLinkage';
-const icons = [Gauge, Map, LandPlot, BarChart3, TriangleAlert, BookOpen];
+const icons = [Gauge, Map, LandPlot, BarChart3, TriangleAlert, Droplets, BookOpen];
 const items = getTwinNavigationItems().map((item, index) => ({ ...item, icon: icons[index] }));
 </script>
 <template>

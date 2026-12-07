@@ -87,6 +87,7 @@ export function getTwinNavigationItems(): TwinNavigationItem[] {
     { label: '地块画像', path: '/plot-detail' },
     { label: '指标对比', path: '/metric-compare' },
     { label: '预警提醒', path: '/warnings' },
+    { label: '情景推演', path: '/irrigation-scenarios' },
     { label: '系统说明', path: '/system-docs' },
   ];
 }

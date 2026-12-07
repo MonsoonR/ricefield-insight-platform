@@ -20,7 +20,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false; });
         </SheetTrigger>
         <SheetContent side="left" class="w-[250px] bg-white p-0">
           <SheetTitle class="sr-only">页面导航</SheetTitle>
-          <SheetDescription class="sr-only">切换稻田智研平台的六个页面</SheetDescription>
+          <SheetDescription class="sr-only">切换稻田智研平台的各个页面</SheetDescription>
           <AppSidebar class="w-full border-0" />
         </SheetContent>
       </Sheet>

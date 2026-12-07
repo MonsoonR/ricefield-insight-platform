@@ -11,6 +11,7 @@
     "test:color-ramp": "node --experimental-strip-types src/services/__tests__/colorRamp.test.mjs",
     "test:map-overlays": "node --experimental-strip-types src/services/__tests__/mapOverlays.test.mjs",
     "test:map-color-modes": "node --experimental-strip-types src/services/__tests__/mapColorModes.test.mjs",
+    "test:scenario-view": "node --experimental-strip-types src/services/__tests__/scenarioView.test.mjs",
     "test:playback": "node --experimental-strip-types src/services/__tests__/playback.test.mjs",
     "test:overview-charts": "node --experimental-strip-types src/services/__tests__/overviewCharts.test.mjs",
     "test:plot-profile-charts": "node --experimental-strip-types src/services/__tests__/plotProfileCharts.test.mjs",

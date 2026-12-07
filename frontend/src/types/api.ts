@@ -417,3 +417,74 @@ export interface TrendCompareResponse {
   granularity: Granularity;
   items: Array<{ plot_id: string; plot_code: string; region?: string | null; series: MetricSeries }>;
 }
+
+// ---- 情景推演（WP14） ----
+
+export type IrrigationStrategyCode = 'continuous_flooding' | 'awd';
+
+export interface IrrigationStrategy {
+  code: IrrigationStrategyCode;
+  name: string;
+  rules: string[];
+}
+
+export interface IrrigationTotals {
+  strategy_code: IrrigationStrategyCode;
+  irrigation_mm: number;
+  irrigation_m3: number;
+  irrigation_count: number;
+  rainfall_mm: number;
+  drainage_mm: number;
+  percolation_mm: number;
+  evapotranspiration_mm: number;
+  storage_change_mm: number;
+  no_standing_water_hours: number;
+  root_stress_hours: number;
+}
+
+export interface IrrigationSaving {
+  irrigation_m3: number;
+  irrigation_mm: number;
+  irrigation_percent: number | null;
+  irrigation_count: number;
+}
+
+export interface PlotIrrigationResult {
+  plot_id: string;
+  plot_code: string;
+  region: string | null;
+  area_mu: number;
+  results: IrrigationTotals[];
+  saving: IrrigationSaving;
+}
+
+export interface ScenarioPhase {
+  strategy_code: IrrigationStrategyCode;
+  code: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface IrrigationScenarioResponse {
+  scenario_id: string;
+  awd_threshold_cm: number;
+  threshold_options: number[];
+  root_stress_level_cm: number;
+  season_start: string;
+  season_end: string;
+  strategies: IrrigationStrategy[];
+  field: IrrigationTotals[];
+  saving: IrrigationSaving;
+  plots: PlotIrrigationResult[];
+  series: {
+    plot_id: string;
+    plot_code: string;
+    start: string;
+    step_hours: number;
+    levels: Array<{ strategy_code: IrrigationStrategyCode; values: number[] }>;
+  };
+  phases: ScenarioPhase[];
+  daily: Array<{ date: string; rainfall_mm: number; cumulative_irrigation_m3: Record<string, number> }>;
+  assumptions: string[];
+}
