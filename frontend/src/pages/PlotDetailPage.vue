@@ -1200,6 +1200,15 @@ function calculatePolygonAreaMu(plot: Plot) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* 窄屏：水分管理的标题与说明占满一行，时间范围按钮换到下一行。 */
+  .plot-water .plot-trend__header {
+    flex-wrap: wrap;
+  }
+
+  .plot-water .plot-trend__header > div:first-child {
+    flex: 1 1 100%;
+  }
+
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

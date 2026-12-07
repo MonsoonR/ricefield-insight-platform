@@ -19,9 +19,9 @@ export function sourceLabel(value?: string | null): string {
   return value;
 }
 
-/** 批次号太长，界面只显示末尾日期等可读部分，完整值放悬停提示。 */
+/** 批次号太长，界面只显示批次日期（MM-DD），完整编号放悬停提示；来源另行显示，这里不重复。 */
 export function shortBatchId(value?: string | null): string {
   if (!value) return '--';
   const date = /(\d{8})$/.exec(value)?.[1];
-  return date ? `${sourceLabel(value)} · ${date.slice(4, 6)}-${date.slice(6, 8)}` : value;
+  return date ? `${date.slice(4, 6)}-${date.slice(6, 8)}` : value;
 }

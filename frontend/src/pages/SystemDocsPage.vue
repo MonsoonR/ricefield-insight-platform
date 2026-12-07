@@ -165,7 +165,7 @@ onMounted(async () => {
 
     <section class="docs-section panel">
       <h3 class="section-title">智能提醒规则（{{ rules.length }} 条）</h3>
-      <div class="docs-table">
+      <div class="docs-table docs-table--rules">
         <table>
           <thead><tr><th>编码</th><th>类别</th><th>名称</th><th>触发条件</th><th>默认级别</th><th>依据</th></tr></thead>
           <tbody>
@@ -608,6 +608,11 @@ onMounted(async () => {
 
   .docs-index li {
     grid-template-columns: 1fr;
+  }
+
+  /* 规则表在窄屏保持可读宽度，在自身容器内横向滚动，不压缩"触发条件"列。 */
+  .docs-table--rules table {
+    min-width: 760px;
   }
 }
 </style>

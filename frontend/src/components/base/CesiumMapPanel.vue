@@ -1281,6 +1281,12 @@ function resolveCssColor(value: string): string {
     left: 12px;
     padding: 10px;
   }
+
+  /* 手机上图例占满底部，比例尺移到图例上方右侧，避免压住"异常读数"。 */
+  .map-panel__scale {
+    right: 12px;
+    bottom: 112px;
+  }
 }
 
 .map-panel__snapshot {
