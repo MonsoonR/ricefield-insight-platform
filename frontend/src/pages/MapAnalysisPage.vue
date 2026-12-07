@@ -1,6 +1,6 @@
 <template>
   <div class="map-twin-workbench">
-    <CommandBar title="地图孪生" description="在卫星底图上按指标给地块着色，查看设备、提醒与单块田的变化。" />
+    <CommandBar title="地图孪生" description="空间对比：按读数、相对目标或变化量给地块着色，找出哪里偏、哪里在变；下方看单块田全季趋势与设备。" />
 
     <ErrorState v-if="error" :message="error" compact />
 
@@ -19,6 +19,18 @@
               </SelectGroup>
             </SelectContent>
           </Select>
+
+          <div class="map-toolbar__modes" role="group" aria-label="着色方式">
+            <button
+              v-for="option in colorModeOptions"
+              :key="option.value"
+              type="button"
+              :class="{ 'is-active': colorMode === option.value }"
+              :title="option.hint"
+              :aria-pressed="colorMode === option.value"
+              @click="colorMode = option.value"
+            >{{ option.label }}</button>
+          </div>
 
           <Select v-model="filters.region" :disabled="loading">
             <SelectTrigger class="map-toolbar__select map-toolbar__select--region">
@@ -41,18 +53,18 @@
           >
           <Button variant="outline" size="sm" :disabled="!selectedPlotId" @click="clearSelection">取消选择</Button>
           <!-- 图层随指标、区域、日期自动刷新；日期与回放统一在顶栏（U12）。 -->
-          <span class="map-toolbar__hint">{{ loading ? '正在更新图层…' : `${filters.observedAt ?? '--'} · ${filteredFeatureCollection.features.length} 块` }}</span>
+          <span class="map-toolbar__hint">{{ loading ? '正在更新图层…' : toolbarHint }}</span>
         </div>
         <CesiumMapPanel
           title=""
-          :feature-collection="filteredFeatureCollection"
+          :feature-collection="recolored.collection"
           :loading="loading"
           :selected-plot-id="selectedPlotId"
           :height="620"
           :devices="devices"
-          :legend="mapLegend"
-          :legend-title="currentMetricName"
-          :value-unit="currentMetric?.unit"
+          :legend="recolored.legend"
+          :legend-title="recolored.legendTitle"
+          :value-unit="recolored.valueUnit"
           @plot-click="handlePlotClick"
           @imagery-error="imageryError = $event"
         />
@@ -154,6 +166,7 @@ import {
 } from '@/components/workbench';
 import { fetchDevices, fetchReminders } from '@/api/twin';
 import { findFeatureByPlotId } from '@/services/mapAnalysis';
+import { COLOR_MODE_OPTIONS, extremes, recolorFeatures, shiftDate, type MapColorMode } from '@/services/mapColorModes';
 import { buildMetricLineOption, buildWaterLevelOption } from '@/services/overviewCharts';
 import { usePlaybackStore } from '@/stores/playback';
 import type {
@@ -247,6 +260,34 @@ const filteredFeatureCollection = computed<MapFeatureCollection>(() => {
   };
 });
 
+/** 着色方式（地图孪生专有）：相对目标只对田面水位开放；变化模式需要对比日的同指标图层。 */
+const colorMode = ref<MapColorMode>('value');
+const compareCollection = ref<MapFeatureCollection | null>(null);
+const compareDate = ref<string>();
+let compareRequestId = 0;
+const colorModeOptions = computed(() =>
+  COLOR_MODE_OPTIONS.filter((option) => option.value !== 'target' || filters.metricCode === 'water_level'),
+);
+const recolored = computed(() => recolorFeatures(filteredFeatureCollection.value, colorMode.value, {
+  legend: mapLegend.value,
+  metricName: currentMetricName.value,
+  unit: currentMetric.value?.unit ?? '',
+  metricCode: filters.metricCode,
+  previous: compareCollection.value,
+}));
+const toolbarHint = computed(() => {
+  const base = `${filters.observedAt ?? '--'} · ${filteredFeatureCollection.value.features.length} 块`;
+  const isChange = colorMode.value === 'change1' || colorMode.value === 'change7';
+  if (isChange && !compareDate.value) return `${base} · 季节内无对比日`;
+  const unit = currentMetric.value?.unit ?? '';
+  const { high, low } = extremes(filteredFeatureCollection.value, colorMode.value, compareCollection.value);
+  const fmt = (value: number) => `${isChange && value > 0 ? '+' : ''}${String(value).replace('-', '−')} ${unit}`.trim();
+  if (colorMode.value === 'target') return high ? `${base} · 偏离最大 ${high.code}（${high.value > 0 ? '偏高' : '偏低'} ${Math.abs(high.value)} ${unit}）` : `${base} · 全部在目标内`;
+  if (!high || !low) return base;
+  const prefix = isChange ? `对比 ${compareDate.value?.slice(5)} · ` : '';
+  return `${base} · ${prefix}最高 ${high.code} ${fmt(high.value)} · 最低 ${low.code} ${fmt(low.value)}`;
+});
+
 const activeSeries = computed<MetricSeries | undefined>(() =>
   series.value?.series.find((item) => item.metric_code === filters.metricCode),
 );
@@ -304,6 +345,32 @@ watch(
     else if (!loading.value) selectRoutePlotFromCurrentLayer();
   },
 );
+
+watch(() => filters.metricCode, (code) => {
+  if (colorMode.value === 'target' && code !== 'water_level') colorMode.value = 'value';
+});
+
+watch(() => [colorMode.value, filters.metricCode, filters.observedAt, filters.region], () => {
+  void loadCompareLayer();
+});
+
+/** 变化模式：取对比日（前 1 天或前 7 天）的同指标图层；数值 / 相对目标模式不需要。 */
+async function loadCompareLayer() {
+  const requestId = ++compareRequestId;
+  const days = colorMode.value === 'change1' ? 1 : colorMode.value === 'change7' ? 7 : 0;
+  const date = days ? shiftDate(filters.observedAt, days, dates.value) : undefined;
+  compareDate.value = date;
+  if (!date || !filters.metricCode) {
+    compareCollection.value = null;
+    return;
+  }
+  try {
+    const response = await fetchMapLayers({ region: filters.region, metricCode: filters.metricCode, observedAt: date });
+    if (requestId === compareRequestId && !disposed) compareCollection.value = response.layers[0]?.feature_collection ?? null;
+  } catch {
+    if (requestId === compareRequestId) compareCollection.value = null;
+  }
+}
 
 watch(plotKeyword, () => {
   if (selectedPlotId.value && !findFeatureByPlotId(filteredFeatureCollection.value, selectedPlotId.value)) {
@@ -396,7 +463,8 @@ async function handlePlotClick(properties: MapFeatureProperties) {
     return;
   }
   selectedPlotId.value = properties.plot_id;
-  selectedProperties.value = properties;
+  // 重新着色后标签里的 value 是文字，详情用原始图层的属性。
+  selectedProperties.value = findFeatureByPlotId(featureCollection.value, properties.plot_id)?.properties ?? properties;
   playback.selectPlot(properties.plot_id);
   void syncPlotQuery(properties.plot_id);
   await loadSelectedPlot();
@@ -563,6 +631,33 @@ async function syncPlotQuery(plotId: string | undefined) {
 
 .map-toolbar__select--date {
   width: 150px;
+}
+
+.map-toolbar__modes {
+  display: inline-flex;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid rgba(208, 213, 221, 0.72);
+  border-radius: 8px;
+  background: var(--rf-bg);
+}
+
+.map-toolbar__modes button {
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rf-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.map-toolbar__modes button.is-active {
+  background: white;
+  box-shadow: 0 1px 2px rgba(16, 41, 31, 0.12);
+  color: var(--rf-text);
+  font-weight: 650;
 }
 
 .map-toolbar__select--region {

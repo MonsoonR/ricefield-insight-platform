@@ -16,6 +16,7 @@ import {
 } from '@/services/compareView';
 import { buildMapTwinLocation } from '@/services/pageLinkage';
 import { windowAround } from '@/services/playback';
+import { aggregationLabel, frequencyLabel } from '@/utils/labels';
 import { usePlaybackStore } from '@/stores/playback';
 import type { Metric, MetricCompareResponse, RegionCode, TrendCompareResponse } from '@/types/api';
 
@@ -129,8 +130,9 @@ async function load() {
   }
 }
 
-function formatNumber(value: number | null | undefined, digits = 2) {
-  return value === null || value === undefined ? '--' : String(Number(value.toFixed(digits)));
+/** 小数位按指标字典的 precision 固定（7.30 / 9.28 不再一个一位一个两位）。 */
+function formatNumber(value: number | null | undefined, digits = currentMetric.value?.precision ?? 1) {
+  return value === null || value === undefined ? '--' : value.toFixed(digits);
 }
 
 function toggleHighlight(plotId: string) {
@@ -230,7 +232,7 @@ function targetText(plotId: string) {
         <h3 class="section-title">指标说明</h3>
         <dl v-if="currentMetric">
           <div><dt>名称</dt><dd>{{ currentMetric.metric_name }}（{{ currentMetric.metric_code }}）</dd></div>
-          <div><dt>单位 / 频率</dt><dd>{{ currentMetric.unit }} · {{ currentMetric.frequency }} · 日聚合 {{ currentMetric.aggregation }}</dd></div>
+          <div><dt>单位 / 频率</dt><dd>{{ currentMetric.unit }} · {{ frequencyLabel(currentMetric.frequency) }}采样 · 按日取{{ aggregationLabel(currentMetric.aggregation) }}</dd></div>
           <div><dt>读数合理范围</dt><dd>{{ currentMetric.normal_range?.min }} ~ {{ currentMetric.normal_range?.max }} {{ currentMetric.unit }}（超出视为读数异常，不代表农艺上合适）</dd></div>
           <div v-if="currentMetric.stage_ranges"><dt>分阶段目标</dt><dd>水位目标随生育期变化，见地块画像水位图目标带</dd></div>
           <div><dt>说明</dt><dd>{{ currentMetric.description }}</dd></div>

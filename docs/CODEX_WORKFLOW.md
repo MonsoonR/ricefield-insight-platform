@@ -70,6 +70,7 @@ npm --prefix frontend run test:map
 npm --prefix frontend run test:map-page
 npm --prefix frontend run test:color-ramp
 npm --prefix frontend run test:map-overlays
+npm --prefix frontend run test:map-color-modes
 npm --prefix frontend run test:playback
 npm --prefix frontend run test:overview-charts
 npm --prefix frontend run test:plot-profile-charts

@@ -51,7 +51,8 @@ def test_overview_reports_playback_state(client):
     assert body["season"] == {"start": "2025-05-20", "end": "2025-09-30", "crop": "寒地单季粳稻（模拟）"}
     assert body["baseline_stage"]["stage_code"] == "jointing_booting"
     assert body["device_summary"] == {"total": 9, "online": 9, "offline": 0}
-    assert body["reminder_summary"]["open"] == 4
+    # 07-22：A02 W01、全场冷害 E01、B03 G02；B02 排水不畅在退水期结束后（07-23）才触发 W04
+    assert body["reminder_summary"]["open"] == 3
     assert set(body["reminder_summary"]["by_category"]) == {"water", "environment", "growth_stage"}
 
     offline_day = get(client, "/api/scenarios/demo-ricefield-2025/overview?date=2025-07-11")
@@ -72,7 +73,13 @@ def test_map_layer_uses_value_color_ramp_and_reminder_stats(client):
     assert props["A02"]["open_reminder_count"] == 1
     assert props["A02"]["max_reminder_level"] == "warning"
     assert props["A01"]["open_reminder_count"] == 0
-    assert props["B02"]["max_reminder_level"] == "attention"
+    # 深水护胎结束后 24 小时退水期：07-22 正午上限从 20 cm 降到 13 cm，B02 尚未触发 W04
+    assert props["B02"]["max_reminder_level"] is None
+    assert (props["A01"]["target_min"], props["A01"]["target_max"]) == (2.0, 13.0)
+    next_day = get(client, "/api/map/layers?metric_code=water_level&observed_at=2025-07-23")
+    props_next = {f["properties"]["plot_code"]: f["properties"] for f in next_day["layers"][0]["feature_collection"]["features"]}
+    assert props_next["B02"]["max_reminder_level"] == "attention"
+    assert props_next["A01"]["target_max"] == 6.0
     assert props["B03"]["stage_code"] == "jointing_booting"
     assert props["A01"]["value_min"] <= props["A01"]["value"] <= props["A01"]["value_max"]
     # 水位图层附带当日目标区间，与地块水位序列的目标带一致
@@ -159,7 +166,7 @@ def test_timeline_has_stages_key_events_and_daily_reminder_counts(client):
     assert len(body["baseline_stages"]) == 6
     assert not any(event["event_type"] in {"irrigation", "drainage"} for event in body["events"])
     counts = {item["date"]: item["total"] for item in body["reminder_counts"]}
-    assert counts["2025-07-22"] == 4
+    assert counts["2025-07-22"] == 3
 
     plot_view = get(client, f"/api/scenarios/demo-ricefield-2025/timeline?plot_id={PLOT('A02')}&start_date=2025-07-01&end_date=2025-07-31")
     assert any(event["event_type"] == "irrigation" for event in plot_view["events"])
@@ -173,8 +180,8 @@ def test_farm_events_filter(client):
 
 def test_reminders_list_filters_and_detail(client):
     active = get(client, "/api/reminders?date=2025-07-22")
-    assert active["total"] == 4
-    assert active["by_category"] == {"water": 2, "environment": 1, "growth_stage": 1}
+    assert active["total"] == 3
+    assert active["by_category"] == {"water": 1, "environment": 1, "growth_stage": 1}
 
     a02 = get(client, f"/api/reminders?plot_id={PLOT('A02')}&category=water")
     assert a02["total"] >= 5 and all(item["category"] == "water" for item in a02["items"])
@@ -187,6 +194,8 @@ def test_reminders_list_filters_and_detail(client):
     assert detail["rule"]["rule_code"] == "W01"
     assert detail["evidence_readings"]
     assert all(reading["value"] < 2 for reading in detail["evidence_readings"])
+    # 文案写明条件开始时刻：18:00 起低于下限，满 6 小时于 23:00 触发，08:00 解除，共 14 小时
+    assert detail["reminder"]["message"] == "A02 田面水位自 07-21 18:00 起低于 2 cm，共 14 小时，最低 0.9 cm。"
     assert client.get("/api/reminders/not-found").status_code == 404
 
 

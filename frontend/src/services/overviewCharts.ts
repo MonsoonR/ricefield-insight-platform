@@ -61,13 +61,16 @@ export function buildWaterLevelOption(series: MetricSeries | undefined, currentD
       type: 'value',
       name: compact ? undefined : 'cm',
       nameTextStyle: AXIS_LABEL,
-      axisLabel: AXIS_LABEL,
+      // 小图高度只有 50 px 左右：只留两档刻度，避免 5 个刻度挤成一团。
+      splitNumber: compact ? 2 : undefined,
+      axisLabel: compact ? { ...AXIS_LABEL, fontSize: 9 } : AXIS_LABEL,
       splitLine: SPLIT_LINE,
     },
     series: [
-      { name: '目标下限', type: 'line', data: lower, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
+      // stackStrategy 'all'：下限为负（晒田、灌浆、成熟期）时也与区间宽度叠在一起；默认 samesign 会把正负值分开叠，带子被画到 0 以上。
+      { name: '目标下限', type: 'line', data: lower, stack: 'band', stackStrategy: 'all', symbol: 'none', lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
       // itemStyle 决定图例色块，与浅蓝目标带一致（否则主题会给它分配调色板里的橙色）。
-      { name: '目标区间', type: 'line', data: width, stack: 'band', symbol: 'none', lineStyle: { opacity: 0 }, itemStyle: { color: 'rgba(43, 127, 184, 0.35)' }, areaStyle: { color: BAND }, silent: true, tooltip: { show: false } },
+      { name: '目标区间', type: 'line', data: width, stack: 'band', stackStrategy: 'all', symbol: 'none', lineStyle: { opacity: 0 }, itemStyle: { color: 'rgba(43, 127, 184, 0.35)' }, areaStyle: { color: BAND }, silent: true, tooltip: { show: false } },
       {
         name: '田面水位',
         type: 'line',

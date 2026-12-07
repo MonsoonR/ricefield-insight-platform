@@ -22,6 +22,11 @@ assert.deepEqual(option.xAxis.data, ['2025-07-21', '2025-07-22']);
 // 目标带：下限 + 宽度堆叠
 assert.deepEqual(lower.data, [2, 2]);
 assert.deepEqual(band.data, [4, 18]);
+// 下限为负（晒田 −15 ~ 0）时也必须叠在下限上：stackStrategy 'all'，否则 ECharts 把正负值分开叠，带子被画到 0 以上
+assert.equal(lower.stackStrategy, 'all');
+assert.equal(band.stackStrategy, 'all');
+// 小图只留两档纵轴刻度
+assert.equal(charts.buildWaterLevelOption(water, undefined, true).yAxis.splitNumber, 2);
 // 缺失值保持断点，不补 0
 assert.deepEqual(line.data, [3.1, null]);
 // 田面参考线 + 当前日期游标

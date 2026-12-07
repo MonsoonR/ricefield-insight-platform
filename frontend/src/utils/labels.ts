@@ -1,4 +1,4 @@
-/** 界面上把内部编码换成中文的唯一入口（数据来源、来源类型）。 */
+/** 界面上把内部编码换成中文的唯一入口（数据来源、来源类型、采样频率、日聚合方式）。 */
 
 const SOURCE_LABELS: Array<[string, string]> = [
   ['field-node', '模拟田间节点'],
@@ -24,4 +24,19 @@ export function shortBatchId(value?: string | null): string {
   if (!value) return '--';
   const date = /(\d{8})$/.exec(value)?.[1];
   return date ? `${date.slice(4, 6)}-${date.slice(6, 8)}` : value;
+}
+
+const FREQUENCY_LABELS: Record<string, string> = { '1h': '每小时', '1d': '每日', '5d': '每 5 天', season: '每季' };
+const AGGREGATION_LABELS: Record<string, string> = { mean: '均值', sum: '合计', last: '末次值', max: '最大值', min: '最小值' };
+
+/** 采样频率中文名（1h → 每小时、season → 每季）。 */
+export function frequencyLabel(value?: string | null): string {
+  if (!value) return '--';
+  return FREQUENCY_LABELS[value] ?? value;
+}
+
+/** 日聚合方式中文名（mean → 均值）。 */
+export function aggregationLabel(value?: string | null): string {
+  if (!value) return '--';
+  return AGGREGATION_LABELS[value] ?? value;
 }

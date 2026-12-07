@@ -41,7 +41,7 @@
           >当日{{ dayReminderMeta.label }} · {{ dayReminders.length }} 条</span>
           <span v-else class="plot-summary__calm">当日无提醒</span>
         </div>
-        <h2>{{ summary.plot.plot_name || summary.plot.plot_code }}</h2>
+        <!-- 地块名形如"试验一区-A02"，编号已在上方，这里只写所在分区，避免重复。 -->
         <span class="plot-summary__region">
           <EnvironmentOutlined />
           {{ summary.plot.region || '--' }}
@@ -177,6 +177,7 @@
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'quality_flag'">
             <StatusTag :status="record.quality_flag as string" quiet />
+            <span v-if="record.quality_flag !== 'normal'" class="plot-batch__remark">{{ record.remark }}</span>
           </template>
           <template v-if="column.key === 'data_source_id'">
             {{ sourceLabel(record.data_source_id as string | null | undefined) }}
@@ -552,12 +553,11 @@ const batchRows = computed(() => {
 });
 
 const batchColumns: TableColumnsType = [
-  { title: '批次编号', dataIndex: 'batch_id', key: 'batch_id', ellipsis: true },
+  // 批次编号对使用者没有信息量、备注几乎全空：去掉这两列，异常说明并入"数据质量"。
   { title: '观测日期', dataIndex: 'observed_at', key: 'observed_at', width: 110 },
   { title: '数据来源', dataIndex: 'data_source_id', key: 'data_source_id', ellipsis: true },
-  { title: '观测指标数', dataIndex: 'metric_count', key: 'metric_count', width: 100 },
-  { title: '数据质量', dataIndex: 'quality_flag', key: 'quality_flag', width: 90 },
-  { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+  { title: '指标数', dataIndex: 'metric_count', key: 'metric_count', width: 70 },
+  { title: '数据质量', dataIndex: 'quality_flag', key: 'quality_flag' },
 ];
 
 onMounted(async () => {
@@ -772,8 +772,15 @@ function calculatePolygonAreaMu(plot: Plot) {
 
 .plot-summary__facts {
   display: grid;
-  grid-template-columns: repeat(6, minmax(96px, 1fr));
+  /* 列宽随内容：品种名较长时不再被压成两行。 */
+  grid-template-columns: repeat(6, minmax(max-content, 1fr));
   min-width: 0;
+}
+
+.plot-batch__remark {
+  margin-left: 6px;
+  color: var(--rf-text-muted);
+  font-size: 12px;
 }
 
 .plot-summary__fact {

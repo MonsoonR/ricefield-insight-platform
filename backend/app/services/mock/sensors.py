@@ -80,15 +80,24 @@ def _inject_quality_events(code: str, readings: dict[str, list[Reading]]) -> Non
                 reading.quality_flag = "drift"
 
 
+# 各节点季初电量与日耗电不同（电池批次、信号强弱、上报重试次数不同），避免整齐划一。
+# 取值保证整季结束时仍高于 D02 的 20% 阈值。
+BATTERY_PROFILE: dict[str, tuple[float, float]] = {
+    "A01": (98, 0.42), "A02": (95, 0.47), "A03": (100, 0.50), "A04": (97, 0.38),
+    "B01": (93, 0.44), "B02": (99, 0.49), "B03": (96, 0.40), "B04": (91, 0.46),
+}
+
+
 def device_battery(code: str, moment: datetime) -> int:
-    """电量每天约下降 0.5%，维护后回到 100%。"""
+    """电量按节点各自的日耗电线性下降，维护后回到 100%。"""
+    start_pct, per_day = BATTERY_PROFILE.get(code, (100, 0.5))
     reset = datetime(config.SEASON_START.year, config.SEASON_START.month, config.SEASON_START.day, tzinfo=config.TZ)
     if code == "A03" and moment >= config.A03_MAINTENANCE_AT:
-        reset = config.A03_MAINTENANCE_AT
+        reset, start_pct = config.A03_MAINTENANCE_AT, 100
     if code == "B04" and moment >= config.B04_MAINTENANCE_AT:
-        reset = config.B04_MAINTENANCE_AT
+        reset, start_pct = config.B04_MAINTENANCE_AT, 100
     days = (moment - reset).total_seconds() / 86400
-    return max(5, round(100 - 0.5 * days))
+    return max(5, round(start_pct - per_day * days))
 
 
 def device_signal(code: str, moment: datetime) -> int:

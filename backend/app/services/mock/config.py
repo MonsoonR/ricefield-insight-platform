@@ -17,7 +17,7 @@ SCENARIO_DESCRIPTION = (
     "每块地 1 个田间节点，全场 1 个气象站。全部数据为模拟生成，不对应任何真实田块或合作方。"
 )
 CROP_DESCRIPTION = "寒地单季粳稻（模拟）"
-VARIETY_NAME = "寒地粳稻（模拟品种）"
+VARIETY_NAME = "寒地粳稻（模拟）"
 SEASON_START = date(2025, 5, 20)
 SEASON_END = date(2025, 9, 30)
 DEFAULT_DATE = date(2025, 7, 22)  # 冷害刚过：低温提醒未解除、A02 跌破下限、B02 深水排不掉

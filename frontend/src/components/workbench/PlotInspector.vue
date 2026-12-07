@@ -35,7 +35,7 @@
       <div class="inspector__reminders">
         <div class="inspector__subhead">
           <span>当日提醒</span>
-          <span class="inspector__count">{{ reminders.length }} 条</span>
+          <span class="inspector__count" :title="sharedCount ? '全场提醒（如低温冷害）覆盖所有地块，地图上不逐块高亮' : undefined">{{ reminderCountText }}</span>
         </div>
         <p v-if="!reminders.length" class="inspector__empty">该地块当日没有未解除的提醒。</p>
         <ReminderCard
@@ -100,6 +100,13 @@ const waterStatus = computed(() => {
   if (waterValue.value < band.value.min) return { tone: 'low', text: '低于目标' };
   if (waterValue.value > band.value.max) return { tone: 'high', text: '高于目标' };
   return { tone: 'ok', text: '在目标内' };
+});
+
+// 地块角标只算本地块提醒；全场提醒（plot_id 为空，如低温冷害）单独计数，避免与角标对不上。
+const sharedCount = computed(() => props.reminders.filter((item) => !item.plot_id).length);
+const reminderCountText = computed(() => {
+  const own = props.reminders.length - sharedCount.value;
+  return sharedCount.value ? `本地块 ${own} 条 · 全场 ${sharedCount.value} 条` : `${own} 条`;
 });
 
 const sparklineSeries = computed<MetricSeries | undefined>(() => {

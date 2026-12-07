@@ -22,7 +22,7 @@
 | `frontend/src/components/map/` | 旧地块趋势组件 | 检查引用后维护 |
 | `frontend/src/pages/` | 六页业务组件 | 驾驶舱含沉浸 / 分栏两种布局 |
 | `frontend/src/api/`、`types/` | Axios 请求与类型；`api/twin.ts` 为 v2 接口 | 与 `docs/API.md` 一致 |
-| `frontend/src/services/` | 可测试的纯函数：色阶、地图叠加、回放、驾驶舱图表、画像图表与视图、对比、提醒视图、报告导出、页面联动 | services 之间不互相 import |
+| `frontend/src/services/` | 可测试的纯函数：色阶、地图叠加、地图着色方式（`mapColorModes`）、回放、驾驶舱图表、画像图表与视图、对比、提醒视图、报告导出、页面联动 | services 之间不互相 import |
 | `frontend/src/utils/` | 状态与级别映射、数据来源中文名（`labels.ts`）、ECharts 主题（`chartTheme.ts`）、打印模式（`printReport.ts`） | — |
 | `frontend/src/stores/` | `playback.ts` 回放 store（日期、播放、倍速、选中地块） | 各页共享，由顶栏状态条初始化 |
 | `frontend/src/styles/global.css`、`tailwind.config.js` | 设计 token（中性暖灰界面、数据语义色）、打印模式样式 | 参数见 `DESIGN_SYSTEM.md` |
@@ -34,14 +34,14 @@
 | `backend/app/services/database_data.py`、`models/`、`db/`、`alembic/` | 可选持久化 | 阶段 B 扩展 |
 | `backend/app/schemas/`、`core/metric_dictionary.py` | 数据结构与指标字典 | — |
 | `backend/tests/` | 后端测试（73 项） | — |
-| `frontend/src/services/__tests__/` | 13 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
+| `frontend/src/services/__tests__/` | 14 组 Node / SFC 测试（`package.json` 的 `test:*`） | 不等同于浏览器验收 |
 
 ## 六页现状
 
 | 页面 | 文件 | 现状（2026-12-07） |
 |---|---|---|
 | 场景驾驶舱 | `OverviewPage.vue` | ✅ 1440×900 一屏；默认沉浸地图布局（可切分栏）；地块列表显示相对目标水位；悬停联动；时间轴回放；导出报告 |
-| 地图孪生 | `MapAnalysisPage.vue` | ✅ 精简工具栏；与驾驶舱共用地块详情；下方全季趋势 + 设备状态 |
+| 地图孪生 | `MapAnalysisPage.vue` | ✅ 空间对比：着色方式（数值 / 相对目标 / 较前一天 / 较 7 天前）与最高最低摘要；与驾驶舱共用地块详情；下方全季趋势 + 设备状态 |
 | 地块画像 | `PlotDetailPage.vue` | ✅ 身份栏（当日提醒级别）、生育进度、水位主图约 2/3 宽、分组指标快照、批次 / 提醒 / 农事；导出报告 4 页 |
 | 指标对比 | `MetricComparePage.vue` | ✅ 趋势叠加（日 / 小时），"偏离目标"排行与默认高亮，区域对比，明细默认收起 |
 | 预警提醒 | `WarningAnalysisPage.vue` | ✅ 五类统计、当日 / 全季、列表 + 地图 + 详情证据图，全季明细 |

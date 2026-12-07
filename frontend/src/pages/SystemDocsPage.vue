@@ -6,7 +6,7 @@ import { fetchDevices, fetchReminderRules } from '@/api/twin';
 import { ErrorState, PageContainer } from '@/components/base';
 import { usePlaybackStore } from '@/stores/playback';
 import type { Device, Metric, ReminderRule, TwinScenario } from '@/types/api';
-import { sourceLabel } from '@/utils/labels';
+import { frequencyLabel, sourceLabel } from '@/utils/labels';
 import { reminderCategoryLabel, reminderMeta } from '@/utils/status';
 
 const playback = usePlaybackStore();
@@ -180,7 +180,7 @@ onMounted(async () => {
                 <td>{{ metric.metric_name }} <small class="docs-table__muted">{{ metric.metric_code }}</small></td>
                 <td>{{ PRIORITY_LABEL[metric.priority ?? ''] ?? '--' }}</td>
                 <td>{{ metric.unit }}</td>
-                <td>{{ metric.frequency }}</td>
+                <td class="nowrap">{{ frequencyLabel(metric.frequency) }}</td>
                 <td class="docs-table__muted nowrap">{{ sourceLabel(metric.source_type) }}</td>
               </tr>
             </tbody>

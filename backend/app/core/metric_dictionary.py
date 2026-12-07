@@ -32,7 +32,8 @@ METRIC_DICTIONARY: tuple[Metric, ...] = (
         unit="cm",
         value_type="float",
         precision=1,
-        normal_range=NormalRange(min=-15, max=6),
+        # 读数合理范围 = 传感器可信读数范围：观测管最深约 −30 cm，深水护胎可到 20 cm 以上。
+        normal_range=NormalRange(min=-30, max=25),
         color_scale="dry-wet",
         description="相对田面的水位：正值为水层深度，负值为田面以下（观测管读数）。目标区间随生育期变化。",
         source_type="mock_sensor",

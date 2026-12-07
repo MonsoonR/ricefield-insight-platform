@@ -31,7 +31,7 @@
             v-if="item.open_reminder_count"
             class="plot-rail__dot"
             :style="{ background: reminderMeta(item.max_reminder_level).color }"
-            :title="`${item.open_reminder_count} 条提醒`"
+            :title="`当日 ${item.open_reminder_count} 条地块提醒（含当天已解除）`"
           >{{ item.open_reminder_count }}</span>
         </button>
       </li>

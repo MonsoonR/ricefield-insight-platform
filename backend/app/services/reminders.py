@@ -19,6 +19,7 @@ from app.services.reminder_rules import FIELD_CONFIRM, SENSITIVE_STAGES, THRESHO
 HOUR = timedelta(hours=1)
 BASELINE_PLOT = "A01"
 DEEP_WATER_MAX_CM = 20.0
+DEEP_WATER_RETREAT = timedelta(hours=24)  # 深水护胎结束后的退水期
 
 
 @lru_cache(maxsize=1)
@@ -109,8 +110,14 @@ class _Context:
             return "mid_season_drying", stage, rng.min, rng.max
         rng = WATER_LEVEL_STAGE_RANGES[stage]
         high = rng.max
-        if any(start <= moment <= end for start, end in self.deep_water[plot_code]):
-            high = DEEP_WATER_MAX_CM
+        for start, end in self.deep_water[plot_code]:
+            if start <= moment <= end:
+                high = DEEP_WATER_MAX_CM
+                break
+            # 退水期：护胎结束后上限在 DEEP_WATER_RETREAT 内线性降回阶段上限，排水需要时间，不应一结束就判偏高。
+            if end < moment <= end + DEEP_WATER_RETREAT:
+                remaining = 1 - (moment - end) / DEEP_WATER_RETREAT
+                high = max(high, round(rng.max + (DEEP_WATER_MAX_CM - rng.max) * remaining, 1))
         return stage, stage, rng.min, high
 
 
@@ -176,7 +183,7 @@ def _water_reminders(ctx: _Context) -> list[Reminder]:
                 observed_value=lowest,
                 threshold=f"≥ {low:g} cm（{_stage_name(stage)}下限）",
                 title=f"{plot_code} 水位低于{_stage_name(stage)}下限",
-                message=f"{plot_code} 田面水位连续 {len(run)} 小时低于 {low:g} cm，最低 {lowest:g} cm。",
+                message=f"{plot_code} 田面水位自 {_hm(run[0].observed_at)} 起低于 {low:g} cm，共 {len(run)} 小时，最低 {lowest:g} cm。",
                 suggestion="检查进水口与田埂渗漏，适时复水。",
                 evidence=_evidence(run),
             ))
@@ -197,7 +204,7 @@ def _water_reminders(ctx: _Context) -> list[Reminder]:
                 observed_value=lowest,
                 threshold=f"> {w02['level_cm']:g} cm（干湿交替复水参考）",
                 title=f"{plot_code} 已到干湿交替复水阈值",
-                message=f"{plot_code} 灌浆结实期水位降至 {lowest:g} cm，已持续 {len(run)} 小时。",
+                message=f"{plot_code} 灌浆结实期水位自 {_hm(run[0].observed_at)} 起不高于 {w02['level_cm']:g} cm，共 {len(run)} 小时，最低 {lowest:g} cm。",
                 suggestion="可复水至 3–5 cm。",
                 evidence=_evidence(run),
             ))
@@ -220,7 +227,7 @@ def _water_reminders(ctx: _Context) -> list[Reminder]:
                 observed_value=highest,
                 threshold=f"≤ {w03['level_cm']:g} cm（{phase}期间）",
                 title=f"{plot_code} {phase}期间仍有积水",
-                message=f"{plot_code} 在{phase}期间水位高于 {w03['level_cm']:g} cm 已 {len(run)} 小时，最高 {highest:g} cm。",
+                message=f"{plot_code} 在{phase}期间自 {_hm(run[0].observed_at)} 起水位高于 {w03['level_cm']:g} cm，共 {len(run)} 小时，最高 {highest:g} cm。",
                 suggestion="检查排水沟是否通畅。",
                 evidence=_evidence(run),
             ))
@@ -242,11 +249,16 @@ def _water_reminders(ctx: _Context) -> list[Reminder]:
                 observed_value=highest,
                 threshold=f"≤ {high + w04['margin_cm']:g} cm（目标上限 {high:g} cm + {w04['margin_cm']:g} cm）",
                 title=f"{plot_code} 水位超过目标上限",
-                message=f"{plot_code} 田面水位高于 {high + w04['margin_cm']:g} cm 已 {len(run)} 小时，最高 {highest:g} cm。",
+                message=f"{plot_code} 田面水位自 {_hm(run[0].observed_at)} 起超过目标上限 {w04['margin_cm']:g} cm 以上，共 {len(run)} 小时，最高 {highest:g} cm。",
                 suggestion="排出多余水层，检查排水口。",
                 evidence=_evidence(run),
             ))
     return result
+
+
+def _hm(moment: datetime) -> str:
+    """提醒文案里的时刻：MM-DD HH:MM。"""
+    return moment.strftime("%m-%d %H:%M")
 
 
 def _reminder(rule_code: str, category: str, level: str, *, triggered_at: datetime, suggestion: str, **fields) -> Reminder:

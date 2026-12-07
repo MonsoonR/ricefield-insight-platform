@@ -467,7 +467,7 @@ def _build_farm_events(growth: dict[str, PlotGrowth], water: dict[str, WaterResu
         add(code, "transplant", "插秧", at(persona.transplant_date, 8), at(persona.transplant_date, 17), "机插秧，插后保持浅水层护苗。")
         for fert_day in config.FERTILIZATION_DATES:
             if fert_day >= persona.transplant_date:
-                add(code, "fertilization", "追肥", at(fert_day, 7), at(fert_day, 10), "按田间计划追肥（只记录发生，不含用量建议）。")
+                add(code, "fertilization", "追肥", at(fert_day, 7), at(fert_day, 10), "按田间计划追肥。")
         window = plot_growth.drying_window()
         if window:
             add(code, "mid_season_drying", "晒田", at(window[0], 6), at(window[1], 18), "分蘖末期够苗后排水晒田。")

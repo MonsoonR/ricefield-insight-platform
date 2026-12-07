@@ -100,7 +100,7 @@
   "observed_value": 0.9,
   "threshold": "≥ 2 cm（拔节孕穗期下限）",
   "title": "A02 水位低于拔节孕穗期下限",
-  "message": "A02 田面水位连续 14 小时低于 2 cm，最低 0.9 cm。",
+  "message": "A02 田面水位自 07-21 18:00 起低于 2 cm，共 14 小时，最低 0.9 cm。",
   "suggestion": "检查进水口与田埂渗漏，适时复水。需结合田间实际确认。",
   "evidence": {"observation_ids": ["..."], "batch_id": "...", "data_source_id": "source-mock-field-node", "issue_id": null}
 }

@@ -19,7 +19,7 @@
 | 地图 | 色阶着色、渐变图例、设备点、提醒高亮、图层开关、计算比例尺；后台切回不黑屏；底图失败有兜底 | ✅ 六页截图均正常；手机端比例尺已移到图例上方 |
 | 驾驶舱 | 1440×900 一屏；默认有选中地块；回放联动 | ✅ 页面高 900；沉浸 / 分栏两种布局；列表与地图悬停联动 |
 | 地块画像 | 字段全部来自 API；水位目标带与事件标记正确 | ✅ 水位主图约 2/3 宽，目标带随深水护胎动态变化 |
-| 指标对比 | 趋势叠加；排行坐标轴不从 0 开始导致看不出差异 | ✅ 默认"偏离目标"排行并高亮偏离最大的地块 |
+| 指标对比 | 趋势叠加；排行坐标轴不从 0 开始导致看不出差异 | ✅ 默认"偏离目标"排行并高亮偏离最大的地块；均值小数位按指标精度统一 |
 | 预警提醒 | 三栏联动；证据图带阈值线 | ✅ |
 | 系统说明 | 五层架构、四层孪生、设备 / 规则 / 指标表来自 API | ✅ 架构为分层示意图；手机上规则表在自身区域内滑动 |
 | 报告导出 | 打印预览排版正确，含"模拟数据"标注 | ✅ 驾驶舱 2 页、画像 4 页（无头 Edge 打印 PDF 核对，2026-11-14）；建议答辩前在真实浏览器里实际导出一次 |
@@ -41,6 +41,7 @@ npm --prefix frontend run test:map
 npm --prefix frontend run test:map-page
 npm --prefix frontend run test:color-ramp
 npm --prefix frontend run test:map-overlays
+npm --prefix frontend run test:map-color-modes
 npm --prefix frontend run test:playback
 npm --prefix frontend run test:overview-charts
 npm --prefix frontend run test:plot-profile-charts

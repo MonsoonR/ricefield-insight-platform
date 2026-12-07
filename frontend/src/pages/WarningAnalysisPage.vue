@@ -220,7 +220,7 @@ function formatTime(value?: string | null) {
             <div><dt>触发值</dt><dd>{{ selected.observed_value ?? '--' }}{{ selected.observed_value != null && observedUnit ? ` ${observedUnit}` : '' }}</dd></div>
             <div><dt>地块</dt><dd>{{ plotCodes(selected) }}</dd></div>
             <div><dt>生育期</dt><dd>{{ selected.stage_code ? (STAGE_NAMES[selected.stage_code] ?? selected.stage_code) : '--' }}</dd></div>
-            <div><dt>时间</dt><dd>{{ formatTime(selected.triggered_at) }} 起 · {{ formatDuration(selected) }}</dd></div>
+            <div><dt>时间</dt><dd>{{ formatTime(selected.triggered_at) }} 触发 · {{ selected.resolved_at ? `${formatTime(selected.resolved_at)} 解除（提醒 ${formatDuration(selected)}）` : '未解除' }}</dd></div>
           </dl>
           <div class="alert-detail__suggest">{{ selected.suggestion }}</div>
           <h4>触发读数</h4>
@@ -246,7 +246,7 @@ function formatTime(value?: string | null) {
       <div class="alert-table__scroll">
         <table>
           <thead>
-            <tr><th>触发时间</th><th>级别</th><th>类别</th><th>地块</th><th>规则</th><th>标题</th><th>持续</th></tr>
+            <tr><th>触发时间</th><th>级别</th><th>类别</th><th>地块</th><th>规则</th><th>标题</th><th>提醒时长</th></tr>
           </thead>
           <tbody>
             <tr

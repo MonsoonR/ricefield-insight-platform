@@ -7,6 +7,7 @@ import ts from 'typescript';
 import * as vue from 'vue';
 import * as mapAnalysis from '../mapAnalysis.ts';
 import * as overviewCharts from '../overviewCharts.ts';
+import * as mapColorModes from '../mapColorModes.ts';
 
 // Execute the actual page setup with real Vue watchers and controlled HTTP promises.
 // This checks async page state; it does not render DOM, WebGL or browser screenshots.
@@ -79,6 +80,7 @@ async function pageFixture(t, query = {}) {
     if (id === '@/stores/playback') return { usePlaybackStore: () => playback };
     if (id === '@/services/overviewCharts') return overviewCharts;
     if (id === '@/services/mapAnalysis') return mapAnalysis;
+    if (id === '@/services/mapColorModes') return mapColorModes;
     if (id.startsWith('@/components/')) return {};
     throw new Error(`Unexpected dependency: ${id}`);
   };
@@ -96,6 +98,28 @@ test('first visit without route selection picks a plot and shares it with playba
   assert.equal(page.selectedPlotId.value, 'A01');
   assert.equal(playback.selectedPlotId, 'A01');
   assert.equal(page.filters.observedAt, '2026-05-02');
+});
+
+test('change mode loads the previous day layer and keeps raw values for the inspector', async (t) => {
+  const { page, api } = await pageFixture(t);
+  const calls = [];
+  api.fetchMapLayers = async (filters) => {
+    calls.push(filters.observedAt);
+    return filters.observedAt === '2026-05-01'
+      ? layer(properties('A01', 40, '2026-05-01'), properties('B01', 45, '2026-05-01'))
+      : layer(properties(), properties('B01'));
+  };
+  page.colorMode.value = 'change1';
+  await flush();
+  assert.ok(calls.includes('2026-05-01'));
+  const labels = Object.fromEntries(page.recolored.value.collection.features.map((item) => [item.properties.plot_code, item.properties.value]));
+  assert.deepEqual(labels, { A01: '+2 SPAD', B01: '−3 SPAD' });
+  assert.equal(page.recolored.value.legendTitle, '叶绿素 · 较前一天');
+  // "相对目标"只对田面水位开放
+  assert.ok(!page.colorModeOptions.value.some((option) => option.value === 'target'));
+  await page.handlePlotClick(page.recolored.value.collection.features[1].properties);
+  await flush();
+  assert.equal(page.selectedProperties.value.value, 42);
 });
 
 test('changing the shared playback date refreshes the map date', async (t) => {
