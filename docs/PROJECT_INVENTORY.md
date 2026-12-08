@@ -60,6 +60,7 @@
 6. `docs/assets/`、`docs/design-reference/`：早期概念图与参考图，只作视觉参考，图中数值不能作为业务依据。
 7. `docs/superpowers/specs/`、`plans/`：历史决策与迁移计划，只作参考。
 8. `docs/CHANGELOG.md`：按日期保存实施与验证证据。
+9. `docs/thesis/README.md`：毕业设计（论文）要求摘要、时间节点、格式要点与准备清单；学院原始材料在 `docs/thesis/school-materials/`（只存本机，不入 Git）。
 
 ## 已知遗留
 

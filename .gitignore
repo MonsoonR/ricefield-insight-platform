@@ -54,6 +54,9 @@ data/local/
 *.sqlite3
 *.db
 
+# Thesis school materials (contain other students' personal info; local only)
+docs/thesis/school-materials/
+
 # Database volumes
 postgres-data/
 pgdata/
